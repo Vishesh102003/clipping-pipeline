@@ -40,7 +40,7 @@ python pipeline.py export work/myvideo.clips.json --captions work/myvideo.srt
 python pipeline.py run "URL" --rights own --confirm-rights
 ```
 
-## Install on Vishesh's Mac / Windows
+## Install on Mac / Windows
 Prereqs: Python 3.11 preferred (3.10–3.12; ClipsAI/WhisperX wheels lag new Pythons), FFmpeg.
 - Mac: `brew install ffmpeg python@3.11` · Windows: `winget install Gyan.FFmpeg Python.Python.3.11`
 ```bash
@@ -73,9 +73,9 @@ source videos or `base`/`tiny` for tests. GPU/Mac MPS is much faster.
 - Test files: `work/synthetic-own-test.*` + `output/*clip01*` are a
   synthetic FFmpeg-generated test (no one's content), safe to delete.
 
-## YouTube uploader (Bored & Buffering)
+## YouTube uploader
 `youtube_uploader.py` — official Data API v3, OAuth offline, channel-verified
-(UC5IyY2pAXIU5S2gde1HuQ1Q). **Shorts enforced:** upload refuses any file that
+**Shorts enforced:** upload refuses any file that
 doesn't probe vertical 9:16 and <=180s, and appends `#Shorts` to the
 description if missing — uploads classify as Shorts, not regular videos
 (`--allow-non-shorts` = deliberate long-form only, `--dry-run` = validate only).
@@ -354,7 +354,7 @@ new_idea, 2 trend); second ensure is a no-op (10/10, need 0).
 Concept/story is now the main scoring factor. See STORY-ENGINE-V2.md.
 `story_engine.py` holds seeded micro-stories + 7-beat retention beats;
 `prompt_engine.py` ranks by story rubric, gates, seeded-first, one story
-per topic, CTA before payoff, loop bridge, no Vishesh face ever.
+per topic, CTA before payoff, loop bridge, no real-person face ever.
 
 ## FacelessReels series system + playback fix (2026-12-23)
 Checked facelessreels.com + IG ad post DgxbG9Pg6nU (@facelessreels_app):
@@ -370,7 +370,7 @@ package + checklist (series_consistency/faceless_no_face/
 original_music_only). REJECTED: paying, TikTok (India banned), copying
 showcase content, religious/mythology claims as fact, real-person gossip,
 mass templating (inauthentic-content risk), copyrighted/trending music.
-No Vishesh face anywhere.
+No real-person face anywhere.
 
 PLAYBACK ROOT CAUSE "videos are not playing": prompt videos were attached
 as full masters; countdown was yuv444p High 4:4:4 (iOS cannot decode),
