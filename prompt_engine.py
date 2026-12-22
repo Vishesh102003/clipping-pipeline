@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original-video prompt engine for Bored & Buffering.
+"""Original-video prompt engine.
 
 Loop (smartly engineered, honest about what "smart" means here):
   trends (autopilot discover) + learned-weights (autopilot learn)
@@ -301,7 +301,7 @@ IDEA_BANK = [
 ]
 
 def previous_work_topics():
-    """Themes from Vishesh's own posted work, ranked by views. Winners get
+    """Themes from owner's own posted work, ranked by views. Winners get
     variations (never duplicates); losers are deprioritised. Brand/IP words
     are mapped to generic equivalents."""
     analytics = load(ROOT / "analytics-ledger.json", {})
@@ -367,27 +367,27 @@ def build_package(fmt, topic, score, parts, explain, index=1,
     seo = seo_package(premise + " " + hook, hook)
     slot_utc, slot_ist = next_posting_slot()
     title = (hook[:50]).strip()
-    description = (f"{hook}\nOriginal AI-generated Short by Bored & Buffering. "
+    description = (f"{hook}\nOriginal AI-generated Short. "
                    f"{' '.join(seo['hashtags'])}")
     if "#Shorts" not in description: description += " #Shorts"
     cid = hashlib.sha256(f"v2|{fmt['id']}|{topic}|{hook}".encode()).hexdigest()[:12]
     muse_task = (
         f"Create {dur}s vertical 9:16 photorealistic Short. STORY: {premise} "
         f"First frame (mute): {spine['first_frame']}. Progress on screen: {spine['progress']}. "
-        f"Character (fictional, NOT Vishesh): {CHARACTER}. {STYLE}. "
+        f"Character (fictional, NOT the owner): {CHARACTER}. {STYLE}. "
         + " ".join(f"{s['shot']}({s['at_sec']}s) {s['beat']}." for s in shots)
         + f" Voiceover ({series['voice']}, ~2.6 w/s, no silence >0.4s): "
           f"{' / '.join(voiceover)} CTA before payoff 24-30s; payoff shown 30-35s; "
           "last frame = first frame; end 'which is exactly why' loops to hook. "
           f"SERIES {series['name']}: {series['art_style']}; captions {series['caption_style']}; "
-          f"music {series['music_mood']} (original only). Faceless, never Vishesh face. "
+          f"music {series['music_mood']} (original only). Faceless, never the owner's face. "
           f"Avoid: {NEGATIVE}.")
     # Hard cap for dashboard sync; story/series/avoid are all before cap.
     if len(muse_task) > 1900:
         muse_task = muse_task[:1897].rsplit(" ", 1)[0] + "..."
     gates = story_engine.concept_gates(spine, hook)
     checklist = {
-        "original_concept": True, "no_ip_or_likeness": True, "no_vishesh_face": True,
+        "original_concept": True, "no_ip_or_likeness": True, "no_owner_face": True,
         "one_question_hook": gates["one_question"], "mute_first_frame": gates["mute_frame"],
         "visible_progress": gates["visible_progress"], "real_obstacle": gates["real_obstacle"],
         "filmable_payoff": gates["filmable_payoff"], "specific_send_to": gates["specific_send_to"],
@@ -535,7 +535,7 @@ def cmd_generate(a):
 
 def cmd_ensure(a):
     """ALWAYS QUEUED: replenish active prompts to depth (default 10).
-    Run daily by autopilot cron and after every post, so Vishesh/Muse
+    Run daily by autopilot cron and after every post, so owner/Muse
     always have scored prompts ready — never an empty queue."""
     queue = load(QUEUE, {"items": []})
     active = [i for i in queue["items"] if i["status"] in ACTIVE_STATUSES]

@@ -14,7 +14,7 @@ Wired into prompt_engine.candidate_pool(): final_score is re-weighted by
 hook/niche/swarm and penalised by repetition; gate/veto failures are
 dropped before pick_diverse(). Scores are heuristics until real
 stayed-to-watch/APV/sends data accumulates (see assess()).
-Hard rules inherited: no Vishesh face, original only, AI disclosure,
+Hard rules inherited: no owner face, original only, AI disclosure,
 no account farming, rights-verified sources only.
 """
 import math, re
@@ -142,7 +142,7 @@ def swarm_review(pkg):
       "money_critic": niche["score"],
       "originality_critic": 95 if checklist.get("original_concept")
                             and checklist.get("no_ip_or_likeness")
-                            and checklist.get("no_vishesh_face") else 20,
+                            and checklist.get("no_owner_face") else 20,
       "production_critic": _clamp(parts.get("feasibility",70)),
     }
     weights = {"hook_critic":.28,"retention_critic":.24,"share_critic":.16,

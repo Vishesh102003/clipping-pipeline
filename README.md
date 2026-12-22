@@ -213,7 +213,7 @@ auto-attached by uploader from sidecar) and upload scheduling were already
 automatic. Manual leftovers were: finding sources, approving/queueing,
 thumbnail attach, analytics entry, campaign checks, pinned comment.
 Now automated via `autopilot.py` + daily cron `clipping-autopilot-daily`
-(~10:30-11:00 IST, goal bored-buffering-clipping-pipeline):
+(~10:30-11:00 IST, goal clipping-pipeline):
 - `autopilot.py discover`: YT trending IN+US + IG following-feed/watchlist
   = trend SIGNALS; clippable candidates ONLY Creative Commons
   (status.license re-verified, CC BY attribution auto-added to description)

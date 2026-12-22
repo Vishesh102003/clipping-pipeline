@@ -48,7 +48,7 @@ def share_save_prompts(text,hook=""):
  return {"share":"'Send this to that one friend who…' relatable framing (DM sends = strongest Reels non-follower signal)",
   "save":"Add 'Save this' + checklist end-frame" if util else "Low utility; lean share/comment or add takeaway frame","save_score":80 if util else 40}
 def series_plan(hook="",index=1):
- base=(hook or "Bored & Buffering clips").strip()[:48]
+ base=(hook or "channel clips").strip()[:48]
  return {"format":f"Part {index}: {base}","rule":"Same cover/title pattern + playlist; promise next part only if it exists","playlist":"One YT playlist / IG series, pin best part"}
 def seo_package(text,hook="",caption=""):
  kw=keywords(text,hook,6); tags=[]
@@ -1066,7 +1066,7 @@ def distribution_shelf(surfaces=None):
             "120M views/mo (~$150k/mo claimed): judge India by "
             "relationships/sponsors/services, not RPM",
             "reject": "700 fan pages / 63k posts/mo volume math = "
-                      "account farming; never for Bored & Buffering"}
+                      "account farming; never for this channel"}
 
 def packaging_reframe(topic="", audience=""):
     """Same expert/topic, new packaging for YOUR audience: negative word
@@ -1147,12 +1147,12 @@ def marc_lou_portfolio(products=None, audience=0, months_shipping=0):
         "package repeated plumbing once, sell it (ShipFast boilerplate)",
         "products cross-sell same customer (boilerplate->analytics->marketplace)",
         "one-time + subscription + marketplace mix, ~90% margin, no team"],
-      "for_vishesh": ["client websites = cash now; productize repeated "
+      "for_owner": ["client websites = cash now; productize repeated "
         "client plumbing into a paid Next.js starter/dashboard template",
         "build-in-public posts on X/Substack from real pipeline numbers only",
         "small SaaS bets for Indian SMBs (billing, bookings, WhatsApp orders) "
         "priced in rupees, one per month, kill if no payer in 30 days",
-        "audience first: Bored & Buffering + dev content = free distribution"],
+        "audience first: channel + dev content = free distribution"],
       "honest": "8 years, 43 startups, fired/waiter years before; "
         "survivorship - most bets $0; revenue != profit shown"}
 
@@ -1231,7 +1231,7 @@ def posting_pacing_guard(posts_today=0, daily_limit=None, minutes_since_last=Non
                          spacing_min=0, quiet_hours=False, score=0, min_score=0,
                          override=False):
     """Per-account pacing: manual/auto, limit, spacing, quiet hours,
-    min score. Vishesh rule: unlimited posting stays available, so
+    min score. Owner rule: unlimited posting stays available, so
     this WARNS and override always wins (except platform hard limit)."""
     warns = []
     if daily_limit and posts_today >= daily_limit: warns.append("daily limit")

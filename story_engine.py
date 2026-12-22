@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Story-first concept engine v2 for Bored & Buffering (no Vishesh face).
+"""Story-first concept engine v2 (no owner face).
 
 Research basis (2026-12-23): YouTube 'stayed to watch' = hook metric;
 Hoyos shock->intrigue->satisfy, question+visible progress+obstacle+payoff,
@@ -394,7 +394,7 @@ def concept_gates(spine, hook):
       "real_obstacle": len(spine["obstacle"].split()) >= 6,
       "filmable_payoff": len(spine["payoff"].split()) >= 4,
       "specific_send_to": spine["send_to"] not in ("everyone", "anyone"),
-      "no_vishesh_face": True,
+      "no_owner_face": True,
       "seeded_story": spine["seeded"],
     }
 
@@ -483,7 +483,7 @@ def series_for(topic, fmt_id=""):
     pid = TOPIC_PILLAR.get(topic, "buffering_life")
     s = dict(SERIES_PILLARS[pid]); s["pillar_id"] = pid
     s["faceless_rule"] = ("faceless: fictional character/scenes only, "
-                          "never Vishesh's face or any real-person likeness")
+                          "never owner's face or any real-person likeness")
     s["music_rule"] = "original/royalty-free music only; never a trending/copyrighted track"
     s["cadence_rule"] = ("1 strong episode/day per series; vary story, never "
                          "mass-template (inauthentic-content risk)")

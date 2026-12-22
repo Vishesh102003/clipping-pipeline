@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""YouTube Shorts uploader for Bored & Buffering (official Data API v3).
+"""YouTube Shorts uploader (official Data API v3).
 
 OAuth offline flow (Desktop client), channel verification.
 SHORTS ENFORCED by default: file must probe as vertical 9:16 and <=180s,
@@ -32,7 +32,16 @@ BASE = Path(__file__).resolve().parent
 SECRETS_DIR = BASE / "secrets"
 CLIENT_SECRETS = SECRETS_DIR / "client_secrets.json"
 TOKEN_FILE = SECRETS_DIR / "token.json"
-EXPECTED_CHANNEL_ID = "UC5IyY2pAXIU5S2gde1HuQ1Q"  # Bored & Buffering @boredandbuffering
+def _expected_channel_id():
+    """Expected channel ID from env or local secret file (never committed)."""
+    v = os.environ.get("EXPECTED_CHANNEL_ID", "").strip()
+    if v:
+        return v
+    f = SECRETS_DIR / "expected_channel_id.txt"
+    return f.read_text().strip() if f.exists() else ""
+
+
+EXPECTED_CHANNEL_ID = _expected_channel_id()
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
@@ -77,7 +86,7 @@ def _proxy_info():
 
     Without this, httplib2 tries TLS directly to the plain-HTTP proxy
     (SSL WRONG_VERSION_NUMBER). Credentials are passed through, never printed.
-    Returns None when no proxy env is set (e.g. Vishesh's Mac).
+    Returns None when no proxy env is set (e.g. owner's Mac).
     Requires PySocks for httplib2 CONNECT tunnelling.
     """
     raw = (os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
@@ -123,7 +132,7 @@ def youtube_service(creds=None):
 
 
 def verify_channel(service=None):
-    """Return channel dict; abort if it is not Bored & Buffering."""
+    """Return channel dict; abort if it is not the expected channel."""
     service = service or youtube_service()
     resp = service.channels().list(part="id,snippet", mine=True).execute()
     items = resp.get("items", [])
@@ -133,10 +142,13 @@ def verify_channel(service=None):
     cid, title = ch["id"], ch["snippet"]["title"]
     handle = ch["snippet"].get("customUrl", "")
     print(f"Connected channel: {title} {handle} ({cid})")
-    if cid != EXPECTED_CHANNEL_ID:
-        sys.exit(f"CHANNEL MISMATCH: expected {EXPECTED_CHANNEL_ID}, got {cid}. Refusing to upload. "
-                 "Revoke access and re-auth choosing Bored & Buffering.")
-    print("Channel verified: Bored & Buffering ✓")
+    if EXPECTED_CHANNEL_ID and cid != EXPECTED_CHANNEL_ID:
+        sys.exit("CHANNEL MISMATCH: connected channel is not the expected "
+                 "channel. Refusing to upload. Revoke access and re-auth "
+                 "choosing the expected channel.")
+    print("Channel verified ✓" if EXPECTED_CHANNEL_ID
+          else "Channel connected (no EXPECTED_CHANNEL_ID set — set env or "
+               "secrets/expected_channel_id.txt to enforce)")
     return ch
 
 
@@ -301,7 +313,7 @@ def cmd_auth_url(_args):
     pending = SECRETS_DIR / ".oauth_pending.json"
     pending.write_text(json.dumps({"code_verifier": flow.code_verifier, "state": state}))
     os.chmod(pending, 0o600)
-    print("Open this URL, sign in as channel owner, select Bored & Buffering, approve:")
+    print("Open this URL, sign in as channel owner, select the expected channel, approve:")
     print(url)
     print("\nBrowser will redirect to http://localhost:8080/?code=... (page may fail to load — that's fine).")
     print("Copy the full redirect URL (or just the code) and run:")
@@ -417,7 +429,7 @@ def cmd_upload(args):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Bored & Buffering YouTube uploader (private test only)")
+    p = argparse.ArgumentParser(description="YouTube uploader (private test only)")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("auth-url").set_defaults(fn=cmd_auth_url)
     a = sub.add_parser("auth-code"); a.add_argument("code"); a.set_defaults(fn=cmd_auth_code)

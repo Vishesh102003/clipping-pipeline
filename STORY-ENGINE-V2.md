@@ -24,7 +24,7 @@ no stakes, no obstacle, no twist, no reason to watch to the end.
 ## What changed in code
 - `story_engine.py`: 27 concrete seeded micro-stories (want, constraint,
   progress counter, obstacle, twist, payoff, send-to person, emotion,
-  mute first frame, 5 voiceover lines but/therefore). No Vishesh face —
+  mute first frame, 5 voiceover lines but/therefore). No owner face —
   fictional character only, explicit in every prompt.
 - 7-beat retention architecture: STOP 0-1 / QUESTION+STAKES 1-3 /
   PROOF+PROGRESS 3-8 / ESCALATION 8-16 / OBSTACLE-REHOOK 16-24 /

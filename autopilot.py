@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Autopilot: daily trend discovery + learning loop + auto-clip.
 
-WHAT RUNS ITSELF (no Vishesh, no prompting):
+WHAT RUNS ITSELF (no owner, no prompting):
   discover  YouTube trending (IN+US mostPopular) + Instagram following-feed /
             watchlist signals -> trending topics/hashtags. Then finds
             CLIPPABLE sources ONLY where rights are machine-verifiable:
@@ -42,7 +42,7 @@ DEFAULT_CONFIG = {
     "cc_queries": ["hindi podcast interview", "business podcast india",
                    "science documentary", "history documentary"],
     "cc_max_age_days": 30, "cc_min_minutes": 3, "cc_max_minutes": 90,
-    "instagram_account_id": "17841444018358574",  # @boreddandbufferingg
+    "instagram_account_id": "",  # set in autopilot-config.json (local)
     "instagram_watchlist": [],  # usernames whose reels = trend signals
     "sources_per_day": 1, "clips_per_source": 5,
 }
@@ -350,7 +350,7 @@ def cmd_run(a):
         data = load_json(clips_file, {})
         auto = [c for c in data.get("clips", []) if c.get("auto_approved")]
         if not auto:
-            print("No auto-approved A/B clip; left in dashboard for Vishesh")
+            print("No auto-approved A/B clip; left in dashboard for the owner")
             ledger.setdefault("seen_urls", []).append(cand["url"])
             continue
         r = subprocess.run([sys.executable, "pipeline.py", "export", str(clips_file)],
