@@ -1,0 +1,5 @@
+name: "coding_discipline"
+title: "Coding Discipline"
+description: "Write, debug, review and commit code with discipline: plan first, reproduce bugs before fixing, test-first for new logic, systematic root-cause debugging, smallest diff, secret/personal-data scan, atomic conventional commits, and verification with evidence before claiming done. Adapted from the Superpowers methodology."
+category: "Work and knowledge"
+include_in_prompt: true
