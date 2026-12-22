@@ -1,0 +1,19 @@
+{
+  "youtube_regions": [
+    "IN",
+    "US"
+  ],
+  "cc_queries": [
+    "hindi podcast interview",
+    "business podcast india",
+    "science documentary",
+    "history documentary"
+  ],
+  "cc_max_age_days": 30,
+  "cc_min_minutes": 3,
+  "cc_max_minutes": 90,
+  "instagram_account_id": "",
+  "instagram_watchlist": [],
+  "sources_per_day": 1,
+  "clips_per_source": 5
+}

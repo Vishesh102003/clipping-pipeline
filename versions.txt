@@ -1,0 +1,15 @@
+Python 3.12.3
+ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers
+yt-dlp 2026.12.12
+clipsai                                  0.2.1
+faster-whisper                           1.2.1
+pyannote-audio                           4.2.0
+sentence-transformers                    5.7.0
+torch                                    2.8.0+cpu
+torchaudio                               2.8.0+cpu
+torchvision                              0.23.0+cpu
+whisperx                                 3.8.6
+yt-dlp                                   2026.12.12
+import whisperx OK
+import clipsai OK (ClipFinder, Transcriber, resize)
+torch cuda: False (CPU)

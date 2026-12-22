@@ -1,0 +1,8 @@
+yt-dlp
+whisperx
+clipsai
+# torch/torchaudio: install CPU build first, see README
+google-api-python-client
+google-auth-oauthlib
+google-auth-httplib2
+PySocks

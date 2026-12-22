@@ -1,0 +1,11 @@
+name: "messaging_voice_and_coverage"
+title: "Messaging Voice and Coverage"
+description: "Amendment to messaging for matching chat-history coverage to the ask and writing in the user's own voice per recipient."
+category: "Communication"
+include_in_prompt: true
+amends:
+  skill: messaging
+  reviewed_revision: 71099f8a700b08f63172e6bf1ca91e11a98e502724e0c6bf9b15f1e31a0ee3ee
+skill_improvement:
+  managed: true
+  status: active

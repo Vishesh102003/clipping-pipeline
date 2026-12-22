@@ -1,0 +1,5 @@
+name: "reverse_engineer_anything"
+title: "Reverse Engineer Anything"
+description: "Investigate how an app, binary, Electron or JavaScript app, website, .NET assembly, APK or firmware works with evidence, then explain it or rebuild a clean version for the user's stack, using REA (morluto/rea) when available and safe local tools otherwise."
+category: "Work and knowledge"
+include_in_prompt: true

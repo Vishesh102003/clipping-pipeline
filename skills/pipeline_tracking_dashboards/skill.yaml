@@ -1,0 +1,8 @@
+name: "pipeline_tracking_dashboards"
+title: "Pipeline Tracking Dashboards"
+description: "Build and keep live tracking dashboards for a bulk pipeline, with exact reconciled counts, direct action links and a verified phone layout."
+category: "Work and knowledge"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

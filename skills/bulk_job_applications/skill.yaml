@@ -1,0 +1,8 @@
+name: "bulk_job_applications"
+title: "Bulk Job Applications"
+description: "Apply for jobs at the scale and breadth the user asked for across many platforms, with a labeled sign-in queue, a running count and a final dashboard of what needs the user."
+category: "Work and knowledge"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

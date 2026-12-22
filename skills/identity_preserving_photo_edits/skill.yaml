@@ -1,0 +1,8 @@
+name: "identity_preserving_photo_edits"
+title: "Identity Preserving Photo Edits"
+description: "Edit a photo of a person or pet while keeping their real face, hair, expression and features unchanged, and verify the result before presenting it."
+category: "Media"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active
