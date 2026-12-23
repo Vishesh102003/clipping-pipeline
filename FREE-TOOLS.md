@@ -29,9 +29,8 @@ Luma (no free plan), PixVerse/Vidu/Wan-hosted (540p, watermark,
 non-commercial terms). Gemini app video is paid (Plus ₹399/mo).
 
 ## Local stack that DOES work here (wired + tested)
-  work/). Tested: 8.8s narration in ~14s incl. load. Wired into
-  `prompt_engine.py render-local` — fallback Shorts now narrate the
-  voiceover_script instead of silence. See `free_engine.py`.
+- Local narration engine was removed per owner instruction; fallback
+  render-local uses captions/music only. See `free_engine.py`.
 - **FFmpeg kinetic-text/Ken Burns** render-local: ~1x realtime 720×1280.
 - Next upgrade if wanted: LCM DreamShaper stills (MIT, 4-step SD1.5,
   ~25–60s/image CPU est.) + Ken Burns = AI-scene Shorts in ~4–10 min.
@@ -44,3 +43,7 @@ non-commercial terms). Gemini app video is paid (Plus ₹399/mo).
 ## Honest bottom line
 No free + no-card + watermark-free + commercial + daily hosted
 generator exists. Practical combo: Flow daily (accept watermark) +
+
+## Signal fusion (2026-12-23)
+`signal_fusion.py`: 0.5s grid, robust z-scores, moment ranking,
+escalation QC. Football Drama is an on-pillar fictional series.
