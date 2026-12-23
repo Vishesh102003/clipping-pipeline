@@ -58,18 +58,31 @@ Speed: CPU transcription of 60 min ≈ tens of minutes with `small`; use shorter
 source videos or `base`/`tiny` for tests. GPU/Mac MPS is much faster.
 
 ## Known blockers / notes
-- **Speaker-tracking resize needs HF token**: ClipsAI `resize()` (dynamic
-  speaker crop) requires a free Hugging Face token + accepting Pyannote
-  gated-model terms. Not set up (no signup done). This pipeline uses FFmpeg
-  center-crop 9:16 instead — fine for single-speaker talking head; add the
-  token later only if two-person framing matters. Never commit the token.
-- **libmagic**: ClipsAI may need it (`brew install libmagic` /
-  `apt install libmagic1`). Check `versions.txt` for VM status.
+- **Speaker-tracking resize** (`speaker_track.py`, wired 2026-12-23):
+  `pipeline.py speaker-resize input/clip.mp4 --out output/clip-speaker-9x16.mp4`
+  runs ClipsAI `resize()` (diarization + face tracking) and renders the
+  per-speaker crop segments to 720x1280. Includes pyannote-audio 4.x
+  compatibility shim (clipsai 0.2.1 targets 3.x). Render path verified on a
+  synthetic two-segment crop; live diarization still needs the one-time HF
+  setup below. Default export remains FFmpeg center-crop.
+  One-time setup (account owner, browser): sign in at
+  https://huggingface.co/join (Google/Gmail), accept gated terms at
+  https://huggingface.co/pyannote/speaker-diarization-3.1 and
+  https://huggingface.co/pyannote/segmentation-3.0, create a READ token at
+  https://huggingface.co/settings/tokens, save ONLY to
+  `secrets/hf_token.txt` (chmod 600) or `HF_TOKEN` env. Never commit it
+  (.gitignore covers `secrets/`, `.env*`, `*hf_token*`).
+  Check anytime: `pipeline.py doctor` (add `--deep` to import clipsai).
+- **libmagic: FIXED on VM (2026-12-23)** — system `libmagic1t64` present and
+  `python-magic` 0.4.27 in venv (now explicit in requirements.txt);
+  `pipeline.py doctor` verifies `magic.from_file`. Mac: `brew install libmagic`.
 - **Copyright**: downloading + reposting others' content = reused content,
   demonetization/strike risk even with captions/crop. Own, explicit
   permission, or paid-campaign content only; add your own commentary/hook.
-- **Models download on first use** (Whisper `small` ≈ 500 MB) into
-  `~/.cache`. First transcribe needs internet.
+- **Models: cached (2026-12-23)** — Whisper tiny/base/small all in
+  `~/.cache/huggingface` (small completed, 464 MB; note `HF_HUB_DISABLE_XET=1`
+  was required — the xet endpoint fails through the VM proxy, and
+  speaker_track.py sets it automatically).
 - Test files: `work/synthetic-own-test.*` + `output/*clip01*` are a
   synthetic FFmpeg-generated test (no one's content), safe to delete.
 
@@ -428,3 +441,57 @@ See OPERATOR-CLIPPER-REVERSE.md. Adopted clean-room in growth.py: reaction signa
 Final rank = .40 concept + .30 reach + .20 swarm + .05 hook + .05 niche
 - repetition penalty. Verified: weak concept killed (consensus 35.9),
 duplicate blocked (sim 1.0), 81 candidates all gate-passed, queue 10/10.
+
+## Wan 2.2 route (free model, GPU required)
+Alibaba Wan2.2-TI2V-5B, Apache-2.0 (commercial OK), 720p24, ~5s clips.
+Needs NVIDIA >=8GB VRAM via ComfyUI offloading (24GB ideal), 16-32GB RAM,
+~17GB weights. CPU-only VM / 8GB Mac cannot run it usefully — weights are
+intentionally not downloaded there. On a GPU machine: `bash setup-wan22.sh`,
+start ComfyUI on :8188, then
+`COMFYUI_URL=http://<host>:8188 python prompt_engine.py render-wan <prompt_id>`
+(one clip per shot, stitched, then normal ingest/QC/sidecar). Doctor:
+`python wan_engine.py`. Fictional characters only, AI disclosure stays.
+
+## Casting (2026-12-23)
+Muse-created prompt videos star the **Muse avatar character** (fluffy cream
+plush detective, brown deerstalker + cape, gold magnifying glass) together
+with **fictional human faces** (invented lead/supporting people, clear
+expressive faces, hook + payoff close-ups). Never the owner's face, never
+any real-person likeness. Enforced in `prompt_engine.py` CASTING_RULE /
+CASTING_SHORT, every shot prompt, thumbnail prompt and checklist
+(`muse_avatar_present`, `fictional_human_faces`, `no_owner_face`); existing
+queue backfilled via `prompt_engine.py casting` (also auto-run in `ensure`).
+model load, so UI shows a generating state). Local fallback already narrates
+
+## Smart signals + quality v3 (2026-12-23, REA vs paid/OSS clippers)
+Evidence: paid tools (Opus ClipAnything hook/flow/value/trend + visual/
+audio/sentiment; Submagic hook/emotion/story/shareability; Descript/
+Submagic silence+filler removal+loudness) win on multimodal moment
+signals + pacing cleanup + queue/analytics, not caption templates.
+Local gap found: text-only scoring, repeated "Wait for the end:" hooks,
+random off-pillar niches (kids/celebrity/luxury) teaching YouTube no
+audience, views-only learning, prompts saying "photorealistic" with no
+camera/light/skin/continuity direction and muse_task truncation cutting
+voiceover/avoid tail.
+Implemented clean-room, free/CPU:
+- `smart_signals.py`: ffmpeg silence/loudness/dynamic-range/scene-cut/
+  first-frame signals, retention proxy, niche/pillar fit gate, hook-
+  template risk, posting-mix guard, experiment checkpoints/scale-kill.
+  Wired into growth.applied_package checklist (niche_fit,
+  hook_not_templated, retention_proxy_ok) + templated-hook auto-fix.
+- Export loudness normalisation -14 LUFS (pipeline.py) + smart_signals
+  in growth sidecar.
+- Autopilot learn: age-normalised views/hour + like/comment rates +
+  niche lift (was raw views only).
+- `quality_engine.py`: script QC (pace/concrete/turns/filler), camera
+  grammar per beat (35mm ECU->reaction), motivated lighting, skin/pore/
+  hair realism, motion physics, continuity lock, audio design, negative
+  v3, 3-clip generation plan + reject criteria. Wired into
+  prompt_engine build_package (story_v3_quality): shots carry camera/
+  lighting/full prompt, checklist script_quality_ok+photoreal_direction,
+  muse_task rebuilt compact so casting+quality+voiceover+avoid survive
+  the 1900-char cap. Muse avatar + fictional faces, no owner face,
+  no Kokoro.
+Honest: scores/proxies are heuristics until Viewed%/APV data (~30 posts);
+off-pillar reused clips will now fail checklist unless campaign/
+permission rights or own commentary - that is intentional.
