@@ -280,8 +280,23 @@ def cmd_learn(a):
                      "duration_sec": parse_duration(it["contentDetails"].get("duration", "")),
                      "published_at": it["snippet"].get("publishedAt"),
                      "features": f})
-    # Outcome = log views (one viral outlier must not own the weights)
-    for r in rows: r["outcome"] = round(math.log10(r["views"] + 10), 3)
+    # Outcome = log views + engagement rates + velocity (age-normalised),
+    # so a 2h-old clip is not judged against a 2-day-old one.
+    from datetime import timezone as _tz
+    for r in rows:
+        age_h = 24.0
+        try:
+            pub = datetime.fromisoformat(r["published_at"].replace("Z", "+00:00"))
+            age_h = max(1.0, (datetime.now(_tz.utc) - pub).total_seconds() / 3600)
+        except Exception:
+            pass
+        r["age_hours"] = round(age_h, 1)
+        r["views_per_hour"] = round(r["views"] / age_h, 2)
+        r["comment_rate"] = round(r["comments"] / max(r["views"], 1), 4)
+        r["outcome"] = round(math.log10(r["views"] + 10)
+                             + 0.5 * math.log10(r["views_per_hour"] + 1)
+                             + min(0.3, r["like_rate"] * 2)
+                             + min(0.3, r["comment_rate"] * 10), 3)
     mean_out = sum(r["outcome"] for r in rows) / len(rows)
     def group(keyfn):
         g = defaultdict(list)
@@ -303,6 +318,9 @@ def cmd_learn(a):
         "duration_bucket_lift": group(lambda r: ("<30s" if r["duration_sec"] < 30 else
                                                  "30-45s" if r["duration_sec"] <= 45 else ">45s")),
         "keyword_boost": keyword_boost,
+        "niche_lift": group(lambda r: (r["features"].get("smart_signals") or {})
+                            .get("niche", {}).get("niche")),
+        "experiment_checkpoints_h": [2, 24, 72],
         "subscore_multipliers": _subscore_multipliers(rows, mean_out),
         "note": "Shrinkage n/(n+5); lifts are log10-view units. Small n = small moves."}
     save_json(ROOT / "learned-weights.json", weights)

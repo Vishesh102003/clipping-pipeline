@@ -273,7 +273,11 @@ def cmd_export(a):
             print(f"APPLIED clip{c['id']:02d}: hook={c['applied']['hook_applied']!r} "
                   f"captions={ncap} chunks zooms@{c['applied']['pattern_interrupt_zooms_at_sec']} "
                   f"title={c['applied']['seo_title']!r} post={c['applied']['post_at_ist']}")
-            afilter=(["-af",f"atempo={speed}"] if speed!=1.0 and aud.get("codec_name") else [])
+            # Loudness normalise to Shorts/Reels level (-14 LUFS) + speed;
+            # quiet clips lose the mute-scroll and the swipe test.
+            af_parts=([f"atempo={speed}"] if speed!=1.0 else [])+\
+                ["loudnorm=I=-14:TP=-1.5:LRA=11"]
+            afilter=["-af",",".join(af_parts)] if aud.get("codec_name") else []
             if afilter: acodec=["-c:a","aac","-b:a","128k"]
             run(["ffmpeg","-v","error","-y","-ss",str(c["start"]),"-i",src,"-t",str(dur),
               "-filter_complex",fc,"-map","[vout]","-map","0:a?"]+afilter+[
@@ -311,6 +315,7 @@ def cmd_export(a):
               "speed_factor":ap.get("speed_factor",1.0),
               "thumbnail":thumb,"cover_text":ap.get("cover_text"),
               "hook_angle":ap.get("hook_angle"),"subscores":c.get("subscores"),
+              "smart_signals":ap.get("smart_signals"),
               "duration_sec":round(dur,1),
               "source_clip":str(dst)},ensure_ascii=False,indent=1))
             print("Sidecar",sidecar)
@@ -382,6 +387,22 @@ def cmd_run(a):
     newest=max(INPUT.glob("*.mp4"),key=lambda p:p.stat().st_mtime)
     a.input=str(newest);a.transcript=None;a.clipsai=False;a.force=False
     cmd_clips(a);print(f"Done {time.time()-t0:.1f}s STOPPED at approval gate")
+def cmd_doctor(a):
+    import speaker_track
+    for c in speaker_track.doctor(deep=a.deep):
+        mark="OK " if c["ok"] else ("?? " if c["ok"] is None else "FAIL")
+        print(f"[{mark}] {c['check']}: {c['detail']}")
+    if not speaker_track.load_hf_token(): print("\n"+speaker_track.SETUP_STEPS)
+def cmd_speaker_resize(a):
+    import speaker_track
+    try:
+        crops=speaker_track.speaker_crops(a.input)
+    except RuntimeError as e: die(str(e))
+    print(f"Speaker segments: {len(crops.get('segments') or [])} "
+          f"crop {crops['crop_width']}x{crops['crop_height']}")
+    if a.crops_out: Path(a.crops_out).write_text(json.dumps(crops,indent=1))
+    speaker_track.render_crops(a.input,crops,a.out)
+    print("Exported",a.out)
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(required=True)
     for name in ("download","run"):
@@ -426,5 +447,11 @@ def main():
     cp.add_argument("--required-handles",default="");cp.add_argument("--caption",default="")
     cp.add_argument("--duration",type=float,default=45);cp.add_argument("--posted-minutes-ago",type=float)
     cp.set_defaults(fn=cmd_campaign)
+    dr=sub.add_parser("doctor",help="check libmagic/models/HF token setup")
+    dr.add_argument("--deep",action="store_true",help="also import clipsai resize (slow)")
+    dr.set_defaults(fn=cmd_doctor)
+    sr=sub.add_parser("speaker-resize",help="speaker-tracking 9:16 (ClipsAI+Pyannote, HF token in secrets/hf_token.txt)")
+    sr.add_argument("input");sr.add_argument("--out",required=True)
+    sr.add_argument("--crops-out");sr.set_defaults(fn=cmd_speaker_resize)
     a=p.parse_args();a.fn(a)
 if __name__=="__main__":main()

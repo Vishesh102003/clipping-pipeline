@@ -205,8 +205,54 @@ def ensure_shorts_metadata(title, description, tags):
     return title, description, tags
 
 
+UPLOAD_HISTORY = BASE / "upload-history.json"
+DAILY_UPLOAD_LIMIT = 10  # observed channel limit 2026-12-22; raise only after Advanced access proven
+
+
+def upload_guard(privacy="public", publish_at=None, allow_private_test=False):
+    """Rolling-24h guard: max 10 uploads (private/unlisted/scheduled count too).
+    Refuses private/unlisted test uploads unless explicitly allowed — they burn
+    the same slots as public Shorts. Returns (used, next_slot_utc)."""
+    from datetime import datetime, timezone, timedelta
+    now = datetime.now(timezone.utc)
+    if privacy != "public" and not publish_at and not allow_private_test:
+        sys.exit("PRIVATE TEST BLOCKED: private/unlisted uploads count toward the "
+                 "10/24h channel limit. Use --dry-run, or --allow-private-test if deliberate.")
+    data = json.loads(UPLOAD_HISTORY.read_text()) if UPLOAD_HISTORY.exists() else {"uploads": []}
+    limit = int(data.get("limit_per_24h", DAILY_UPLOAD_LIMIT))
+    times = []
+    for u in data.get("uploads", []):
+        try:
+            times.append(datetime.fromisoformat(u["uploadedAt"].replace("Z", "+00:00")))
+        except Exception:
+            pass
+    recent = sorted(t for t in times if now - t < timedelta(hours=24))
+    cooldown = data.get("cooldown_until_utc")
+    if cooldown:
+        cd = datetime.fromisoformat(cooldown.replace("Z", "+00:00"))
+        if now < cd:
+            sys.exit(f"UPLOAD LIMIT COOLDOWN: wait until {cd.strftime('%Y-%m-%d %H:%M UTC')} "
+                     f"(19:15 IST) — queue after reset, do not retry early.")
+    if len(recent) >= limit:
+        nxt = recent[0] + timedelta(hours=24)
+        sys.exit(f"UPLOAD LIMIT GUARD: {len(recent)}/{limit} uploads in rolling 24h. "
+                 f"Next slot {nxt.strftime('%Y-%m-%d %H:%M UTC')}. Queue after reset.")
+    print(f"Upload guard OK: {len(recent)}/{limit} used in rolling 24h")
+    return len(recent), None
+
+
+def record_upload(video_id, privacy):
+    from datetime import datetime, timezone
+    data = json.loads(UPLOAD_HISTORY.read_text()) if UPLOAD_HISTORY.exists() else {"limit_per_24h": DAILY_UPLOAD_LIMIT, "uploads": []}
+    data.setdefault("uploads", []).append(
+        {"videoId": video_id, "uploadedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "privacy": privacy})
+    data.pop("cooldown_until_utc", None)
+    UPLOAD_HISTORY.write_text(json.dumps(data, indent=1))
+
+
 def upload_video(file_path, title, description="", tags=None, category_id="22", privacy="private",
-                 publish_at=None, allow_non_shorts=False, dry_run=False, thumbnail=None):
+                 publish_at=None, allow_non_shorts=False, dry_run=False, thumbnail=None,
+                 allow_private_test=False):
     """Upload a Short. publish_at (ISO8601 UTC) => private now, YouTube auto-publishes then."""
     from googleapiclient.http import MediaFileUpload
 
@@ -239,6 +285,8 @@ def upload_video(file_path, title, description="", tags=None, category_id="22", 
             sys.exit(f"Thumbnail file missing/empty: {thumb_path}")
         if thumb_path.stat().st_size > 2 * 1024 * 1024:
             sys.exit(f"Thumbnail over YouTube's 2MB limit: {thumb_path} ({thumb_path.stat().st_size} bytes)")
+    if not dry_run:
+        upload_guard(privacy=privacy, publish_at=publish_at, allow_private_test=allow_private_test)
     if dry_run:
         print(f"DRY RUN (no upload): title={title[:100]!r} description={description!r} "
               f"tags={tags} privacy={'private' if publish_at else privacy} publishAt={publish_at} "
@@ -286,6 +334,7 @@ def upload_video(file_path, title, description="", tags=None, category_id="22", 
             print(f"Upload retry {retries}/5 in {wait}s ({e})")
             _time.sleep(wait)
     vid = response["id"]
+    record_upload(vid, body['status']['privacyStatus'])
     print(f"Uploaded video privacy={body['status']['privacyStatus']} publishAt={publish_at}: https://youtube.com/shorts/{vid} (id={vid})")
     if thumb_path is not None:
         # thumbnails.set is allowed under the youtube.upload scope we already
@@ -409,7 +458,8 @@ def cmd_upload(args):
         sys.exit("Empty --title and no growth sidecar title")
     vid = upload_video(args.file, title, description, tags, privacy=args.privacy,
                  publish_at=publish_at, allow_non_shorts=args.allow_non_shorts,
-                 dry_run=args.dry_run, thumbnail=args.thumbnail)
+                 dry_run=args.dry_run, thumbnail=args.thumbnail,
+                 allow_private_test=args.allow_private_test)
     if vid and sidecar.exists() and not args.no_growth:
         # Record features for autopilot learning loop (what earned views?)
         try:
@@ -450,6 +500,8 @@ def main():
     u.add_argument("--no-growth", action="store_true", help="ignore growth sidecar/checklist/slot")
     u.add_argument("--post-now", action="store_true", help="ignore sidecar prime-time slot, post immediately")
     u.add_argument("--force-checklist", action="store_true")
+    u.add_argument("--allow-private-test", action="store_true",
+                   help="deliberate private/unlisted test (burns a 10/24h slot)")
     u.set_defaults(fn=cmd_upload)
     args = p.parse_args()
     args.fn(args)
