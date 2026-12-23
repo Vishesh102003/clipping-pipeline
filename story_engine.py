@@ -434,7 +434,7 @@ def hook_variants_v2(spine):
 # copying their showcase stories/art, religious/mythology claims as fact.
 SERIES_PILLARS = {
  "buffering_life": dict(name="Buffering Life", genre="relatable micro-story",
-   art_style="photorealistic warm Indian everyday scenes, mustard-hoodie fictional lead",
+   art_style="photorealistic warm Indian everyday scenes, Muse avatar plush detective + fictional human lead with clear face",
    voice="energetic young Indian male, Hinglish, fast but clear",
    caption_style="bold centre 1-3 word chunks, yellow hook word",
    music_mood="original light comic plucks, low under voice",
@@ -463,6 +463,12 @@ SERIES_PILLARS = {
    caption_style="bold centre chunks, step counter 1/3 2/3 3/3 persistent",
    music_mood="original tense ticking pulse, low under voice",
    episode_rule="plan in 3 steps -> step 2 fails -> improvised step 3; fictional, no real crime how-to"),
+ "football_drama": dict(name="Football Drama", genre="fictional AI football locker-room comedy skit",
+   art_style="cinematic photoreal locker room/stadium tunnel, fictional players in generic kits, Muse avatar analyst",
+   voice="dialogue only, dramatic captain vs deadpan teammates, Hinglish+English",
+   caption_style="bilingual bold centre chunks EN + Hinglish, roast keyword pop",
+   music_mood="original tense strings + stadium ambience, low under dialogue",
+   episode_rule="rivalry trigger -> interrogation -> rival-won escalation -> final roast callback; fictional clubs/players, AI parody labelled"),
  "school_story": dict(name="School Story", genre="school/college fictional story",
    art_style="photorealistic bright classroom/hostel scenes, fictional students",
    voice="playful young Indian male, Hinglish, comic timing",
@@ -476,14 +482,17 @@ TOPIC_PILLAR = {
  "school story": "school_story", "legend story": "history_secret",
  "chai break": "kindness_twist", "friendship test": "kindness_twist",
  "birthday surprise": "kindness_twist", "train journey": "kindness_twist",
- "exam morning": "school_story", "hostel life": "school_story",
+ "football derby": "football_drama", "transfer saga": "football_drama",
+ "matchday chaos": "football_drama", "exam morning": "school_story", "hostel life": "school_story",
  "study focus": "school_story", "money challenge": "heist_plan",
 }
 def series_for(topic, fmt_id=""):
     pid = TOPIC_PILLAR.get(topic, "buffering_life")
     s = dict(SERIES_PILLARS[pid]); s["pillar_id"] = pid
-    s["faceless_rule"] = ("faceless: fictional character/scenes only, "
-                          "never owner's face or any real-person likeness")
+    s["casting_rule"] = ("Muse avatar plush detective + fictional human "
+                         "faces in every episode; never owner's face or "
+                         "any real-person likeness")
+    s["faceless_rule"] = s["casting_rule"]  # legacy key, new meaning
     s["music_rule"] = "original/royalty-free music only; never a trending/copyrighted track"
     s["cadence_rule"] = ("1 strong episode/day per series; vary story, never "
                          "mass-template (inauthentic-content risk)")

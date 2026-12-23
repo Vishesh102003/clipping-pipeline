@@ -22,7 +22,8 @@ Fallback creation: `render-local` renders the top prompt as an original
 kinetic-text Short with ffmpeg (no AI video needed) so the posting loop
 is verifiable end-to-end and never blocked on generation.
 
-Hard rules: original characters/scenes only; no real-person likeness, no
+Hard rules: Muse avatar character + fictional human faces in every
+Muse-created video; never the owner's face, no real-person likeness, no
 copyrighted characters/brands/music, no fake metrics/claims, AI-generated
 disclosure in description, one strong video/day cadence default, never
 duplicate a concept hash, never force checklist, never --allow-non-shorts.
@@ -35,7 +36,7 @@ ROOT = Path(__file__).resolve().parent
 WORK, OUT = ROOT / "work", ROOT / "output"
 IST = timezone(timedelta(hours=5, minutes=30))
 QUEUE = WORK / "video-prompt-queue.json"
-import story_engine, gemini_engine
+import story_engine, gemini_engine, quality_engine
 LEDGER = ROOT / "prompt-ledger.json"
 READY = WORK / "prompt-ready.json"
 
@@ -150,15 +151,36 @@ FORMATS = [
       share=84, save=45, loop=82, feasibility=86, niche="entertainment"),
 ]
 
-CHARACTER = ("the same fictional character in every shot: a cheerful "
-             "24-year-old Indian man, short black hair, plain mustard "
-             "hoodie, no logos, no resemblance to any real person")
-STYLE = ("photorealistic, vertical 9:16, cinematic natural light, shallow "
-         "depth of field, crisp detail, no text, no watermark, no logos, "
-         "no brand names, no copyrighted characters")
-NEGATIVE = ("no real-person likeness, no celebrity, no copyrighted "
-            "characters, no brand logos, no readable text, no watermark, "
-            "no distorted hands, no extra fingers, no morphing faces")
+# Casting rule (owner, 2026-12-23): Muse-created prompt videos star the
+# Muse avatar character WITH fictional human faces. Never the owner's face.
+MUSE_AVATAR = ("Muse avatar character in every video: a small fluffy cream "
+               "plush detective with a round expressive face, brown "
+               "herringbone deerstalker cap and matching cape, holding a "
+               "gold magnifying glass; cute mascot co-star who reacts, "
+               "investigates and points at the progress counter")
+FICTIONAL_HUMANS = ("fictional human lead and supporting people with clear "
+                    "expressive faces visible (varied invented Indian "
+                    "adults, natural skin, hair and plain clothes, no logos, "
+                    "consistent faces within the episode, close-ups at hook "
+                    "and payoff, no resemblance to the owner, any celebrity "
+                    "or any real person)")
+CHARACTER = MUSE_AVATAR + "; together with " + FICTIONAL_HUMANS
+CASTING_RULE = ("CASTING: Muse avatar plush detective + fictional human "
+                "faces in every shot; never the owner's face, never any "
+                "real-person likeness")
+# Compact casting for the 1900-char muse_task; full bible stays in package.
+CASTING_SHORT = ("CASTING: Muse avatar (fluffy cream plush detective, brown "
+                 "deerstalker+cape, gold magnifier) + fictional human lead/"
+                 "supporting faces visible every shot, invented faces, "
+                 "never owner's face or any real person")
+STYLE = ("photorealistic fictional humans in a real scene with the soft "
+         "3D plush Muse avatar in the same light, vertical 9:16, cinematic "
+         "natural light, shallow depth of field, crisp detail, no text, no "
+         "watermark, no logos, no brand names, no copyrighted characters")
+NEGATIVE = ("no owner's face, no real-person likeness, no celebrity, no "
+            "copyrighted characters, no brand logos, no readable text, no "
+            "watermark, no distorted hands, no extra fingers, no morphing "
+            "faces, no faceless silhouettes as the lead")
 
 # ---------------------------------------------------------------- assessment
 def assess():
@@ -357,12 +379,13 @@ def build_package(fmt, topic, score, parts, explain, index=1,
     beat_list = story_engine.beats_35s(spine)
     shots = []
     for i, b in enumerate(beat_list, 1):
+        d = quality_engine.shot_direction(i - 1, b["visual"])
         shots.append({
             "shot": i, "at_sec": b["at"], "beat": b["fn"] + ": " + b["visual"],
-            "video_prompt": (f"{b['visual']}. "
-                             f"Camera: {'static, mid-action frame 1, mute-readable' if i == 1 else 'cut/zoom 2-3s, counter visible'}; "
-                             "sensory change 2-3s, micro-payoff 5-8s, no dead air."),
+            "camera": d["camera"], "lighting": d["lighting"],
+            "video_prompt": d["prompt"] + f" {CASTING_RULE}.",
             "on_screen_text": b["text"]})
+    script_quality = quality_engine.script_qc(spine["lines"], dur)
     voiceover = spine["lines"]
     seo = seo_package(premise + " " + hook, hook)
     slot_utc, slot_ist = next_posting_slot()
@@ -371,20 +394,30 @@ def build_package(fmt, topic, score, parts, explain, index=1,
                    f"{' '.join(seo['hashtags'])}")
     if "#Shorts" not in description: description += " #Shorts"
     cid = hashlib.sha256(f"v2|{fmt['id']}|{topic}|{hook}".encode()).hexdigest()[:12]
+    # Compact prioritised task: quality/casting/voiceover/avoid must
+    # survive the 1900-char dashboard cap (old version truncated them).
+    beats_short = " ".join(
+        f"{s['shot']}({s['at_sec']}s){s['beat'].split(': ',1)[-1][:90]}."
+        for s in shots)
     muse_task = (
-        f"Create {dur}s vertical 9:16 photorealistic Short. STORY: {premise} "
-        f"First frame (mute): {spine['first_frame']}. Progress on screen: {spine['progress']}. "
-        f"Character (fictional, NOT the owner): {CHARACTER}. {STYLE}. "
-        + " ".join(f"{s['shot']}({s['at_sec']}s) {s['beat']}." for s in shots)
-        + f" Voiceover ({series['voice']}, ~2.6 w/s, no silence >0.4s): "
-          f"{' / '.join(voiceover)} CTA before payoff 24-30s; payoff shown 30-35s; "
-          "last frame = first frame; end 'which is exactly why' loops to hook. "
-          f"SERIES {series['name']}: {series['art_style']}; captions {series['caption_style']}; "
-          f"music {series['music_mood']} (original only). Faceless, never the owner's face. "
-          f"Avoid: {NEGATIVE}.")
-    # Hard cap for dashboard sync; story/series/avoid are all before cap.
+        f"Create {dur}s 9:16 photorealistic Short in 3 stitched clips "
+        f"(0-12/12-24/24-35s, same faces/wardrobe). HOOK: {hook}. "
+        f"First frame mute-readable: {spine['first_frame']}. "
+        f"Progress: {spine['progress']}. Obstacle: {spine['obstacle']}. "
+        f"Twist: {spine['twist']}. Payoff shown: {spine['payoff']}. "
+        f"{CASTING_SHORT}. {quality_engine.QUALITY_SHORT}. "
+        f"BEATS: {beats_short} "
+        f"VOICEOVER ({series['voice']}, Hinglish, 2.4w/s, SFX each beat, "
+        f"no silence>0.4s): {' / '.join(voiceover)} "
+        "CTA 24-30s before payoff; last frame=first frame; loop line "
+        "'which is exactly why'. Captions bold centre 1-3 words. "
+        f"Original music only, ducked. Avoid: {quality_engine.NEGATIVE_V3}.")
     if len(muse_task) > 1900:
-        muse_task = muse_task[:1897].rsplit(" ", 1)[0] + "..."
+        # Trim beats only; casting/quality/voiceover/avoid tail survives.
+        over = len(muse_task) - 1900
+        muse_task = muse_task.replace(
+            beats_short, beats_short[:max(60, len(beats_short)-over-1)])
+    assert len(muse_task) <= 1900, len(muse_task)
     gates = story_engine.concept_gates(spine, hook)
     checklist = {
         "original_concept": True, "no_ip_or_likeness": True, "no_owner_face": True,
@@ -399,10 +432,13 @@ def build_package(fmt, topic, score, parts, explain, index=1,
         "duration_28_48": 28 <= dur <= 48,
         "cover_curiosity": 3 <= len(hook.split()) <= 14,
         "not_duplicate": True, "series_consistency": bool(series.get("name")),
-        "faceless_no_face": True, "original_music_only": True}
+        "muse_avatar_present": True, "fictional_human_faces": True,
+        "script_quality_ok": script_quality["ok"],
+        "photoreal_direction": True,
+        "original_music_only": True}
     return {
         "prompt_id": cid, "status": "prompt_ready", "created_at_ist": now_ist().isoformat(),
-        "engine_version": "story_v2",
+        "engine_version": "story_v3_quality",
         "format": fmt["id"], "format_name": fmt["name"], "topic": topic,
         "concept_score": score, "score_parts": parts, "score_explain": explain,
         "source": source, "source_detail": source_detail or {},
@@ -411,8 +447,13 @@ def build_package(fmt, topic, score, parts, explain, index=1,
         "hook": hook, "hook_variants": story_engine.hook_variants_v2(spine),
         "premise": premise, "duration_sec": dur, "aspect": "9:16",
         "series": series,
-        "character_bible": CHARACTER, "style": STYLE, "negative_prompt": NEGATIVE,
+        "character_bible": CHARACTER, "casting_rule": CASTING_RULE,
+        "muse_avatar": MUSE_AVATAR, "fictional_humans": FICTIONAL_HUMANS,
+        "style": STYLE, "negative_prompt": NEGATIVE,
         "shots": shots, "voiceover_script": voiceover,
+        "script_quality": script_quality,
+        "generation_plan": quality_engine.generation_plan(dur),
+        "quality_block": quality_engine.QUALITY_BLOCK,
         "caption_plan": "Bold centre 1-3 word chunks; hook text 0-3s; progress counter persistent; "
                         "rehook at obstacle 16-24s; CTA 24-30s before payoff; loop line last 2s",
         "thumbnail_prompt": (f"{spine['first_frame']}. {CHARACTER}. {STYLE}. "
@@ -533,11 +574,81 @@ def cmd_generate(a):
     print(f"Queue: {QUEUE} ({len(queue['items'])} items)")
     return picked
 
+def backfill_smart(queue):
+    """Smart-algorithm visibility fix: queue items created before the
+    Gemini layer was wired have no `gemini` field, so the dashboard had
+    nothing to show. Score every active item missing it (swarm + hook
+    rubric + niche + anti-repetition + quality gate) and persist it.
+    Also writes work/smart-algorithm.json, the dashboard sync payload."""
+    active = [i for i in queue["items"] if i["status"] in ACTIVE_STATUSES]
+    changed = 0
+    for item in active:
+        if item.get("gemini"):
+            continue
+        swarm = gemini_engine.swarm_review(item)
+        others = [i for i in active if i is not item]
+        rep = gemini_engine.anti_repetition(item, others)
+        gate = gemini_engine.quality_gate(item, swarm, rep)
+        item["gemini"] = {"swarm": swarm, "anti_repetition": rep,
+                          "quality_gate": gate}
+        item["final_score"] = round(
+            0.40 * item["concept_score"]
+            + 0.30 * item["reach_growth"]["reach_score"]
+            + 0.20 * swarm["consensus"]
+            + 0.05 * swarm["hook_rubric"]["score"]
+            + 0.05 * swarm["niche"]["score"]
+            - rep["penalty"], 1)
+        changed += 1
+    def avg(vals):
+        return round(sum(vals) / len(vals), 1) if vals else None
+    scored = [i for i in active if i.get("gemini")]
+    summary = {
+        "engine": "Story Engine v2 + Gemini swarm/quality-gate + "
+                  "growth scoring + autopilot learn loop",
+        "modules": ["story_engine.py", "gemini_engine.py",
+                    "prompt_engine.py", "growth.py", "autopilot.py"],
+        "active_prompts": len(active),
+        "smart_scored": len(scored),
+        "gate_passed": sum(1 for i in scored
+                           if i["gemini"]["quality_gate"]["passed"]),
+        "avg_swarm_consensus": avg(
+            [i["gemini"]["swarm"]["consensus"] for i in scored]),
+        "avg_hook_score": avg(
+            [i["gemini"]["swarm"]["hook_rubric"]["score"] for i in scored]),
+        "avg_niche_score": avg(
+            [i["gemini"]["swarm"]["niche"]["score"] for i in scored]),
+        "rank_formula": "0.40 concept + 0.30 reach + 0.20 swarm + "
+                        "0.05 hook + 0.05 niche - repetition penalty",
+        "items": [{
+            "prompt_id": i["prompt_id"], "hook": i["hook"],
+            "final_score": i.get("final_score"),
+            "swarm_consensus": i["gemini"]["swarm"]["consensus"],
+            "hook_score": i["gemini"]["swarm"]["hook_rubric"]["score"],
+            "niche_score": i["gemini"]["swarm"]["niche"]["score"],
+            "gate_passed": i["gemini"]["quality_gate"]["passed"],
+            "repetition_penalty": i["gemini"]["anti_repetition"]["penalty"],
+        } for i in sorted(scored, key=lambda x: -x.get("final_score", 0))],
+        "generated_at_ist": now_ist().isoformat(),
+    }
+    save(WORK / "smart-algorithm.json", summary)
+    return changed, summary
+
 def cmd_ensure(a):
     """ALWAYS QUEUED: replenish active prompts to depth (default 10).
     Run daily by autopilot cron and after every post, so owner/Muse
     always have scored prompts ready — never an empty queue."""
     queue = load(QUEUE, {"items": []})
+    cast_changed = sum(1 for i in queue["items"] if apply_casting(i))
+    if cast_changed:
+        save(QUEUE, queue)
+        print(f"Casting backfill: Muse avatar + fictional faces on "
+              f"{cast_changed} prompt(s)")
+    changed, summary = backfill_smart(queue)
+    if changed:
+        save(QUEUE, queue)
+        print(f"Smart backfill: scored {changed} existing prompt(s) "
+              f"(swarm avg {summary['avg_swarm_consensus']}, "
+              f"gate {summary['gate_passed']}/{summary['smart_scored']})")
     active = [i for i in queue["items"] if i["status"] in ACTIVE_STATUSES]
     need = max(0, a.depth - len(active))
     print(f"Active prompts {len(active)}/{a.depth}; need {need}")
@@ -741,14 +852,16 @@ def cmd_render_local(a):
             f"enable='between(t,{i*step:.1f},{(i+1)*step:.1f})'")
     dst = OUT / f"original-{item['format']}-{item['prompt_id']}-9x16.mp4"
     tmp = dst.with_suffix(".tmp.mp4")
+    audio_in = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+    audio_filter = []
     try:
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y",
              "-f", "lavfi", "-i",
              f"gradients=s=720x1280:c0=0x1a1a2e:c1=0x533483:c2=0xe94560:"
              f"speed=0.02:d={dur}:r=30",
-             "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-             "-vf", ",".join(filters) + ",setsar=1",
+             *audio_in,
+             "-vf", ",".join(filters) + ",setsar=1", *audio_filter,
              "-t", str(dur), "-c:v", "libx264", "-preset", "superfast",
              "-crf", "22", "-pix_fmt", "yuv420p", "-profile:v", "high",
              "-level", "4.0", "-movflags", "+faststart",
@@ -760,6 +873,65 @@ def cmd_render_local(a):
     tmp.replace(dst)
     print(f"Rendered local fallback {dst} {probe(dst)}")
     return finish_item(queue, item, dst)
+
+def cmd_render_wan(a):
+    """Wan 2.2 route (free, Apache-2.0, GPU required): shots -> stitch -> ingest."""
+    import wan_engine
+    queue, item = find_item(a.prompt_id)
+    stitched = wan_engine.render_item(item, WORK / "wan")
+    print(f"Wan stitched {stitched} {probe(stitched)}")
+    class A: pass
+    ing = A(); ing.prompt_id = a.prompt_id; ing.file = str(stitched)
+    return cmd_ingest(ing)
+
+def apply_casting(item):
+    """Rewrite an existing queued prompt to Muse-avatar + fictional-human
+    casting (idempotent). Returns True if changed."""
+    if item.get("casting_rule") == CASTING_RULE and \
+            "Muse avatar" in (item.get("muse_task") or ""):
+        return False
+    item["casting_rule"] = CASTING_RULE
+    item["muse_avatar"] = MUSE_AVATAR
+    item["fictional_humans"] = FICTIONAL_HUMANS
+    item["character_bible"] = CHARACTER
+    item["style"] = STYLE
+    item["negative_prompt"] = NEGATIVE
+    for sh in item.get("shots", []):
+        vp = sh.get("video_prompt", "")
+        if "Muse avatar" not in vp:
+            sh["video_prompt"] = vp.rstrip(". ") + ". " + CASTING_RULE + "."
+    mt = item.get("muse_task", "")
+    mt = mt.replace("Faceless, never the owner's face.",
+                    "Muse avatar + fictional human faces throughout, "
+                    "never the owner's face.")
+    mt = re.sub(r"Character \(fictional, NOT the owner\): [^.]*\.",
+                CASTING_SHORT + ".", mt, count=1)
+    if "Muse avatar" not in mt:
+        mt = CASTING_SHORT + ". " + mt
+    if len(mt) > 1900:
+        mt = mt[:1897].rsplit(" ", 1)[0] + "..."
+    item["muse_task"] = mt
+    item["thumbnail_prompt"] = (
+        (item.get("story_spine") or {}).get("first_frame", item.get("hook", ""))
+        + ". " + CHARACTER + ". " + STYLE
+        + ". One clear subject, huge negative space at bottom for headline.")
+    cl = item.setdefault("checklist", {})
+    cl.pop("faceless_no_face", None)
+    cl["muse_avatar_present"] = True
+    cl["fictional_human_faces"] = True
+    cl["no_owner_face"] = True
+    item["checklist_passed"] = all(cl.values())
+    return True
+
+def cmd_casting(a):
+    queue = load(QUEUE, {"items": []})
+    changed = sum(1 for i in queue["items"] if apply_casting(i))
+    if changed: save(QUEUE, queue)
+    print(json.dumps({"casting_updated": changed,
+                      "items": len(queue["items"]),
+                      "rule": CASTING_RULE}, ensure_ascii=False, indent=1))
+    return changed
+
 
 def cmd_delete(a):
     """Delete a prompt from the queue (dashboard Delete mirrors this).
@@ -835,11 +1007,14 @@ def main():
     ing.add_argument("file"); ing.set_defaults(fn=cmd_ingest)
     rl = sub.add_parser("render-local"); rl.add_argument("prompt_id")
     rl.set_defaults(fn=cmd_render_local)
+    rw = sub.add_parser("render-wan", help="Wan 2.2 via ComfyUI (COMFYUI_URL, GPU)")
+    rw.add_argument("prompt_id"); rw.set_defaults(fn=cmd_render_wan)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     dg = sub.add_parser("diagnose", help="Gemini roadmap diagnostics")
     dg.add_argument("--viewed", type=float); dg.add_argument("--apv", type=float)
     dg.add_argument("--sends", type=float); dg.add_argument("--saves", type=float)
     dg.set_defaults(fn=cmd_diagnose)
+    sub.add_parser("casting", help="apply Muse-avatar casting to queue").set_defaults(fn=cmd_casting)
     de = sub.add_parser("delete", help="delete a prompt, then refill queue")
     de.add_argument("prompt_id"); de.add_argument("--files", action="store_true",
                     help="also delete generated master/preview/thumbnail")
