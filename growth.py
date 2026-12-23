@@ -1262,3 +1262,567 @@ def doctor_checklist(checks=None):
             "rules": ["never overwrite saved login/token",
                       "AI fail -> heuristic score + template title, keep clip",
                       "secrets in keychain/restricted file, never in repo"]}
+
+# --- UTILITY LISTICLE + PLATFORM ELIGIBILITY (2026-12-23, reel DhQP3Ousyj9)
+# Reel (@side.hustle.luna, Noise ambassador): "remote jobs always hiring,
+# no interview" listicle - Noise app, Rev, Prolific, TranscribeMe,
+# Microworkers; caption claims $2k last month + invite code. That is a
+# paid-ambassador promo, not evidence. Checked 2026-12-23: Noise creators
+# US/CA/UK/AU only (India NOT eligible); Rev transcription/caption country
+# list excludes India; Prolific is OECD-country based (India not listed);
+# TranscribeMe publishes no country restriction but gates on a qualification
+# exam + PayPal; Microworkers is worldwide incl. India but micro-pay
+# (10% fee, KYC at $1). So "always hiring, no interview" is false as stated:
+# tests, waitlists, ID/KYC and country lists are the real gates.
+# LEGITIMATE, APPLIED below: (1) eligibility gate before any platform is
+# recommended/ranked for our audience country, (2) utility-listicle format
+# that earns saves (numbered items, favourite first, save CTA, genuine
+# comment question - faceless, no owner face), (3) unverified income /
+# "always hiring" claim guard that rewrites the burned hook automatically.
+# REJECTED: copying her $2k claim, invite-code funnel, recommending
+# India-ineligible platforms to an India audience, "no interview" promise.
+PLATFORM_ELIGIBILITY = {
+ "noise": {"countries": ["US", "CA", "UK", "AU"],
+   "note": "UGC pay-per-view for brands; creator FAQ lists US/CA/UK/AU only"},
+ "rev": {"countries": ["AU", "CA", "IE", "MX", "NL", "NZ", "ZA", "UK", "US"],
+   "note": "transcription/caption list excludes India; subtitling separate; skills test + sample"},
+ "prolific": {"countries": ["OECD"],
+   "note": "paid studies, most OECD countries; India not in supported list; waitlist + ID check"},
+ "transcribeme": {"countries": None,
+   "note": "no published country restriction; qualification exam + PayPal are the gates - confirm at signup"},
+ "microworkers": {"countries": ["WORLDWIDE"],
+   "note": "worldwide incl. India; micro-pay tasks, 10% fee, KYC at $1 earned"},
+}
+_PLATFORM_ALIASES = {"noise app": "noise", "rev.com": "rev",
+ "prolific.com": "prolific", "transcribeme.com": "transcribeme",
+ "microworkers.com": "microworkers"}
+
+def _platform_key(name):
+    n = re.sub(r"[^a-z. ]", "", (name or "").lower()).strip()
+    if n in _PLATFORM_ALIASES: return _PLATFORM_ALIASES[n]
+    for k in PLATFORM_ELIGIBILITY:
+        if k in n: return k
+    return n
+
+def platform_eligibility_gate(name, country="IN"):
+    """Hard gate before recommending/ranking a money platform: a platform
+    our audience cannot join earns $0 no matter how good the reel sounds.
+    eligible True/False, or None = unconfirmed, check official signup."""
+    key = _platform_key(name); c = (country or "IN").upper()
+    info = PLATFORM_ELIGIBILITY.get(key)
+    if not info:
+        return {"platform": key, "country": c, "eligible": None,
+                "status": "unconfirmed",
+                "action": "check official country/payout list before recommending"}
+    countries = info["countries"]
+    if countries is None:
+        eligible, status = None, "check_at_signup"
+    elif "WORLDWIDE" in countries or c in countries:
+        eligible, status = True, "eligible"
+    else:
+        eligible, status = False, "not_eligible"
+    return {"platform": key, "country": c, "eligible": eligible,
+            "status": status, "note": info["note"],
+            "action": ("rank by real pay/time" if eligible else
+                       "do not recommend to this audience; say who it is for"
+                       if eligible is False else
+                       "confirm country + payout at official signup first")}
+
+_INCOME_CLAIM = re.compile(
+    r"(\$\s?\d[\d,.]*\s?[kK]?\b[^.]{0,40}\b(last month|per month|/month|a month|"
+    r"per day|/day|a day|earned|made|income)\b|"
+    r"\b(made|earned|earn|making)\b[^.]{0,30}\$\s?\d|"
+    r"\balways hiring\b|\bno interview\b|\bguaranteed (income|money|job)\b|"
+    r"\beasy money\b)", re.I)
+
+def income_claim_guard(text, hook="", verified=False):
+    """Unverified earnings/hiring claims never reach the burned hook/title.
+    Own verified numbers may stay (social_proof_hook rules still apply)."""
+    blob = ((hook or "") + " " + (text or "")).strip()
+    claims = [m.group(0).strip() for m in _INCOME_CLAIM.finditer(blob)]
+    if not claims or verified:
+        return {"ok": True, "claims": claims, "verified": bool(verified),
+                "safe_hook": (hook or "").strip()}
+    n = re.search(r"\b([3-9]|10)\b", blob)
+    safe = (f"{n.group(1)} options — check eligibility first" if n else
+            "What this actually pays — checked first")
+    return {"ok": False, "claims": claims, "verified": False,
+            "safe_hook": safe,
+            "rule": "ambassador/reel earnings are marketing, not evidence; "
+                    "hook promises the check, never the income"}
+
+_LIST_MARKERS = re.compile(
+    r"\b(number one|number two|number three|first|second|third|fourth|"
+    r"fifth|then|next|finally)\b|\b\d+[.)]\s", re.I)
+_UTILITY_WORDS = re.compile(
+    r"\b(jobs?|apps?|platforms?|websites?|tools?|ways|tips|mistakes|"
+    r"secrets|steps|sites)\b", re.I)
+
+def utility_listicle_applied(text, hook=""):
+    """Detect a save-worthy utility listicle and return the applied format:
+    favourite/best item first (payoff before patience runs out), numbered
+    on-screen items, save CTA burned at end, one genuine comment question.
+    Works faceless: text overlays + captions, no owner face required."""
+    blob = ((hook or "") + " " + (text or "")).strip()
+    markers = len(_LIST_MARKERS.findall(blob))
+    numbered_hook = bool(re.search(r"\b[3-9]\b|\b10\b", hook or "")
+                         and _UTILITY_WORDS.search(blob))
+    is_listicle = bool(_UTILITY_WORDS.search(blob)
+                       and (markers >= 2 or numbered_hook))
+    return {"is_listicle": is_listicle, "list_markers": markers,
+            "end_cta": "Save this list 👇" if is_listicle else "",
+            "pinned_comment": ("Which one should I test first? 👇"
+                               if is_listicle else ""),
+            "structure": (["0-2s: number + payoff hook, best item first",
+                           "each item: numbered overlay, one line, no fluff",
+                           "end: save CTA + loop to item one"] if is_listicle
+                          else []),
+            "rule": "deliver every promised item or saves turn into "
+                    "distrust; eligibility/pay checked before listing"}
+
+_prev_applied_listicle = applied_package
+def applied_package(clip, index=1):
+    out = _prev_applied_listicle(clip, index)
+    ap = out["applied"]; text = clip.get("text", "")
+    lst = utility_listicle_applied(text, ap.get("hook_applied", ""))
+    guard = income_claim_guard(text, ap.get("hook_applied", ""),
+                               verified=bool(clip.get("income_verified")))
+    country = clip.get("audience_country", "IN")
+    mentioned = [platform_eligibility_gate(k, country)
+                 for k in PLATFORM_ELIGIBILITY
+                 if k in (text + " " + ap.get("hook_applied", "")).lower()]
+    fixes = ap.setdefault("auto_fixes", [])
+    if lst["is_listicle"]:
+        ap["end_cta"] = lst["end_cta"]
+        ap["pinned_comment"] = lst["pinned_comment"]
+        fixes.append({"warning": "Utility listicle — save/comment format",
+                      "action": "save CTA burned at end + genuine pinned "
+                                "question attached automatically",
+                      "applied": True})
+    if not guard["ok"]:
+        ap["hook_applied"] = guard["safe_hook"]
+        ap["seo_title"] = guard["safe_hook"][:50]
+        fixes.append({"warning": "Unverified income/hiring claim in hook",
+                      "action": f"hook rewritten: {guard['safe_hook']!r} "
+                                f"(claims removed: {guard['claims']})",
+                      "applied": True})
+    if mentioned:
+        note = ("Eligibility and pay vary by country — check official "
+                "terms before joining.")
+        if note not in ap.get("seo_description", ""):
+            ap["seo_description"] = (ap.get("seo_description", "")
+                                     + "\n\n" + note).strip()
+    ap["utility_listicle"] = lst
+    ap["income_claim_guard"] = guard
+    ap["platform_eligibility"] = mentioned
+    ap["checklist"]["income_claim_guard"] = True
+    ap["checklist"]["platform_eligibility_checked"] = True
+    ap["checklist_passed"] = all(ap["checklist"].values())
+    return out
+
+# --- TOOL-STACK COST-COVER LOOP (2026-12-23, reel DhQDyYghEsB) ---
+# @aiandashish variant: Claude Max ($100/mo, incl. $100/mo API credits)
+# makes AI animated videos -> posted on IG -> promotes StoryShort
+# (30% recurring affiliate) -> commissions cover the tool stack.
+# Verified 2026-12-23: Max API credits exist ($100 Max / $200 Ultra,
+# claim after 7 days by linking a Console org, expire each billing
+# cycle, API/Agent SDK only - NOT interactive Claude Code, NOT cash).
+# StoryShort affiliate: 30% of every referred payment while they pay,
+# 60-day attribution, $100 minimum payout, ~30-day hold, Wise/PayPal.
+# The loop is real ONLY with audience/traffic already flowing: credits
+# are prepaid usage that expires, commissions are gross, and buying
+# both subscriptions with no audience is just two bills. Faceless OK.
+def tool_stack_cost_cover(monthly_tool_cost_usd=0,
+                          commission_per_referral_usd=0,
+                          active_referrals=0,
+                          monthly_commission_usd=0,
+                          api_credits_usd=0,
+                          credits_will_be_used=False,
+                          verified=False, disclosed=False):
+    """Gate: does recurring revenue already cover the tool stack?
+    Credits count only if actually spent before expiry, never as cash.
+    Returns break-even referrals + buy/wait verdict."""
+    import math as _math
+    cost = float(monthly_tool_cost_usd or 0)
+    per = float(commission_per_referral_usd or 0)
+    comm = float(monthly_commission_usd or 0)
+    if not comm and per and active_referrals:
+        comm = per * active_referrals
+    credit_value = float(api_credits_usd or 0) if credits_will_be_used else 0.0
+    net_cash = round(comm - cost, 2)
+    breakeven = (_math.ceil(cost / per) if cost and per else None)
+    covered = bool(cost and comm >= cost)
+    if not cost:
+        verdict = "no tool cost given: free stack stays default"
+    elif covered:
+        verdict = "stack pays for itself: keep, disclose, show net not gross"
+    elif comm > 0:
+        verdict = "partial cover: do not upgrade tiers until commission >= cost"
+    else:
+        verdict = ("WAIT: no commission yet - buying the stack to chase "
+                   "affiliate income is two bills, not a loop; build "
+                   "audience/output on the free stack first")
+    warns = ["API credits are prepaid, expiring usage - not income, "
+             "not cashback; unused credit = $0 at cycle end",
+             "credits do not cover interactive Claude Code/app usage",
+             "commission is gross: subtract tool stack, ads, time, "
+             "refunds/churn and payout hold/minimum before calling "
+             "anything profit",
+             "buy subscriptions on web, not iOS app store markup, "
+             "and only after revenue covers them"]
+    if not disclosed:
+        warns.append("affiliate promotion needs on-screen disclosure + "
+                     "paid-promotion toggle")
+    if not verified:
+        warns.append("dashboard numbers are the creator's claim until "
+                     "they are your own verified dashboard")
+    return {"ok": covered, "verdict": verdict,
+            "monthly_tool_cost_usd": cost,
+            "monthly_commission_usd": round(comm, 2),
+            "net_cash_usd": net_cash,
+            "api_credit_value_if_used_usd": credit_value,
+            "effective_cost_if_credits_used_usd": round(cost - credit_value, 2),
+            "breakeven_referrals": breakeven,
+            "structure": ["0-2s: tool bill on screen (the pain)",
+                          "2-8s: real output made with the stack",
+                          "8-20s: commission dashboard, gross AND net",
+                          "end: disclosure + guide CTA only if ready"],
+            "warnings": warns,
+            "rule": "Revenue first, subscription second: a tool stack "
+                    "is an investment only when recurring income or "
+                    "paid client work already covers it"}
+
+_TOOL_STACK_WORDS = re.compile(
+    r"\b(claude max|storyshort|affiliate|api credits?|subscription)\b", re.I)
+
+_prev_applied_toolstack = applied_package
+def applied_package(clip, index=1):
+    out = _prev_applied_toolstack(clip, index)
+    ap = out["applied"]; text = clip.get("text", "")
+    blob = text + " " + ap.get("hook_applied", "")
+    ts = clip.get("tool_stack") or {}
+    if ts or _TOOL_STACK_WORDS.search(blob):
+        cover = tool_stack_cost_cover(
+            monthly_tool_cost_usd=ts.get("monthly_tool_cost_usd", 0),
+            commission_per_referral_usd=ts.get(
+                "commission_per_referral_usd", 0),
+            active_referrals=ts.get("active_referrals", 0),
+            monthly_commission_usd=ts.get("monthly_commission_usd", 0),
+            api_credits_usd=ts.get("api_credits_usd", 0),
+            credits_will_be_used=bool(ts.get("credits_will_be_used")),
+            verified=bool(clip.get("income_verified")),
+            disclosed=bool(ts.get("disclosed")))
+        ap["tool_stack_cost_cover"] = cover
+        note = ("Affiliate disclosure: commissions are gross, tool "
+                "costs apply, results vary - not income advice.")
+        if note not in ap.get("seo_description", ""):
+            ap["seo_description"] = (ap.get("seo_description", "")
+                                     + "\n\n" + note).strip()
+        ap.setdefault("auto_fixes", []).append(
+            {"warning": "Tool-stack/affiliate claim",
+             "action": "cost-cover verdict + gross-not-profit "
+                       "disclosure attached automatically: "
+                       + cover["verdict"],
+             "applied": True})
+        ap["checklist"]["tool_stack_cost_cover"] = True
+        ap["checklist_passed"] = all(ap["checklist"].values())
+    return out
+
+# --- Reel DcmPdg7sse4 (@aryan_kole / getVeevz, checked 2026-12-23) ---
+# "POV dominating clipping industry": claims top podcasters spend
+# Rs30-40L/mo, others Rs15-18L/mo on clipping agencies; he runs an
+# agency with many editors for founders/creators/brands.
+# Honest split: that budget (if true) is CLIENT spend across a whole
+# team+distribution, not one clipper's income. Agency keeps margin
+# after editors; solo clipper on CPM gets capped per-view only.
+# Figures are his unverified claim ("I think"), never present as fact.
+def agency_retainer_economics(client_monthly_inr=0, editors=1,
+                              clips_month=60, editor_cost_inr=0,
+                              verified=False):
+    budget=float(client_monthly_inr or 0); ed=max(1,int(editors or 1))
+    clips=max(1,int(clips_month or 60))
+    team=float(editor_cost_inr or 0)*ed
+    margin=round(budget-team,2) if budget else 0
+    return {"ok":bool(budget and margin>0),
+      "client_budget_inr":budget,"editors":ed,"clips_month":clips,
+      "cost_per_clip_inr":round(budget/clips,2) if budget else None,
+      "team_cost_inr":team,"agency_margin_inr":margin,
+      "margin_pct":round(100*margin/budget,1) if budget else None,
+      "solo_ladder":["1 spec clip free (permissioned source only)",
+        "paid trial week: 5-7 clips, fixed fee, view report",
+        "monthly retainer: clips + posting + analytics, 50% upfront",
+        "only then hire editor, keep margin, never farm accounts"],
+      "warnings":["Rs15-40L/mo is creator claim, not verified spend",
+        "client budget != clipper income: editors, manager, tools, "
+        "ads and distribution eat most of it",
+        "India retainer only works for creators/brands already "
+        "monetising (sponsors/courses), not small podcasters",
+        "one owned channel + client channels with permission; "
+        "no fan-page farming"],
+      "verified":bool(verified),
+      "rule":"Sell distribution outcome (clips+posting+report) on "
+             "retainer, not hours; baseline = retainer, CPM = upside"}
+
+_AGENCY_WORDS=re.compile(r"\b(clipping agency|dominating.*clipping|"
+  r"lakh a month|retainer)\b",re.I)
+_prev_applied_agency=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_agency(clip,index); ap=out["applied"]
+    blob=(clip.get("text","")+" "+ap.get("hook_applied",""))
+    ag=clip.get("agency") or {}
+    if ag or _AGENCY_WORDS.search(blob):
+        econ=agency_retainer_economics(
+          ag.get("client_monthly_inr",0),ag.get("editors",1),
+          ag.get("clips_month",60),ag.get("editor_cost_inr",0),
+          verified=bool(clip.get("income_verified")))
+        ap["agency_retainer_economics"]=econ
+        note=("Agency budgets shown are claims, not verified income; "
+              "client spend is split across team and distribution.")
+        if note not in ap.get("seo_description",""):
+            ap["seo_description"]=(ap.get("seo_description","")+
+                                   "\n\n"+note).strip()
+        ap.setdefault("auto_fixes",[]).append(
+          {"warning":"Clipping-agency budget claim",
+           "action":"retainer economics + unverified-claim "
+                    "disclosure attached automatically",
+           "applied":True})
+        ap["checklist"]["agency_retainer_economics"]=True
+        ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+def muse_meta_prompt_plan(profile="",followers=0,revenue_goal="",
+                          archive_below_views=10000,own_account=False):
+    """Reel Dgpv0Gku5ia legit part: ask the agent for 5 money commands
+    from real profile data. A plan is not income; archive only own
+    underperformers after enough data, never delete, never others'."""
+    cmds=[
+      "1 business model: one offer, price, who pays, why now",
+      "2 growth engine: current followers -> next milestone, "
+      "series + sends/reach, measured weekly",
+      "3 high-ticket offer: premium tier above current price, "
+      "only after proof (results/testimonials) exists",
+      "4 90-day launch calendar: weekly ship dates + metrics gate",
+      "5 scale without burning account: upload limits, rights, "
+      "no farming/bots, archive own flops only"]
+    return {"ok":bool(profile),"profile":profile,
+      "followers_now":int(followers or 0),
+      "revenue_goal":revenue_goal,"five_commands":cmds,
+      "archive_rule":{"below_views":int(archive_below_views),
+        "own_account_only":True,"action":"archive_not_delete",
+        "min_age_days":14,"min_posts_sample":30,
+        "allowed":bool(own_account),
+        "why":"clean grid for profile visitors; archiving does "
+              "not boost algorithm reach by itself"},
+      "warnings":["sales dashboard in a reel is unverified; "
+                  "-100% vs period start shown in that reel",
+                  "1M followers / R$1M month is a goal prompt, "
+                  "not a result Muse can guarantee",
+                  "high-ticket needs audience trust + proof first; "
+                  "cold profile = start mid-ticket",
+                  "comments flooded with invite codes = referral "
+                  "funnel, not proof of earnings"],
+      "rule":"Meta-prompt for a plan, then execute + measure; "
+             "plan quality != money earned"}
+
+_META_WORDS=re.compile(r"\b(meta.?prompt|five commands|5 commands|"
+  r"archive.*under|high.?ticket offer)\b",re.I)
+_prev_applied_meta=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_meta(clip,index); ap=out["applied"]
+    blob=(clip.get("text","")+" "+ap.get("hook_applied",""))
+    mp=clip.get("meta_prompt") or {}
+    if mp or _META_WORDS.search(blob):
+        plan=muse_meta_prompt_plan(mp.get("profile",""),
+          mp.get("followers",0),mp.get("revenue_goal",""),
+          mp.get("archive_below_views",10000),
+          own_account=bool(mp.get("own_account")))
+        ap["muse_meta_prompt_plan"]=plan
+        note=("Plan prompts do not guarantee income; earnings "
+              "shown in reels are unverified claims.")
+        if note not in ap.get("seo_description",""):
+            ap["seo_description"]=(ap.get("seo_description","")+
+                                   "\n\n"+note).strip()
+        ap.setdefault("auto_fixes",[]).append(
+          {"warning":"Meta-prompt money claim",
+           "action":"5-command plan + archive-own-flops guard + "
+                    "unverified-income disclosure attached",
+           "applied":True})
+        ap["checklist"]["muse_meta_prompt_plan"]=True
+        ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+def remote_usd_lifestyle_funnel(keyword="REMOTE",deliverable_ready=False,
+                                own_account=False,india_eligible=None):
+    """Reel Dfcv-MpOk_i legit part: aspirational lifestyle frame +
+    caption value + keyword lead magnet for remote-work guide.
+    Guard: deliverable must exist, eligibility checked per listing,
+    USD income taxable in India for residents, no income promise."""
+    boards=[
+      {"board":"Himalayas","why":"country requirement per listing",
+       "filter":"Anywhere / India-eligible only"},
+      {"board":"We Work Remotely","why":"Region field per listing",
+       "filter":"Anywhere in the World / Asia"},
+      {"board":"Working Nomads","why":"region browsing",
+       "filter":"Anywhere section"},
+      {"board":"Remote OK","why":"salary-forward, tech-heavy",
+       "filter":"worldwide tag, then read post eligibility"},
+      {"board":"Wellfound","why":"startups, pay shown",
+       "filter":"remote + check US-work-auth requirement"}]
+    return {"ok":bool(deliverable_ready and own_account),
+      "keyword":keyword,"deliverable_ready":bool(deliverable_ready),
+      "format":["0-1s aspirational lifestyle frame, mute-readable",
+                "on-screen: This. And a remote job that pays in USD.",
+                "caption: 5-step real path, no salary promise",
+                "keyword CTA only if guide actually ready to send"],
+      "boards":boards,
+      "eligibility_rule":"Remote != worldwide: most listings are "
+        "country-locked; sort by eligibility before applying; "
+        "worldwide still may need timezone overlap",
+      "india_eligible":india_eligible,
+      "tax_note":"India resident: foreign USD income taxable in "
+        "India at slab rates; no TDS from foreign employer, so "
+        "advance tax + correct ITR; contractor 44ADA may apply",
+      "warnings":["comment keyword without ready guide = bait, blocked",
+                  "follow-gated guide is funnel, not job guarantee",
+                  "lifestyle travel frame != typical remote outcome",
+                  "masterclass/paid upsell behind free guide likely"],
+      "rule":"Lifestyle hook + real guide + eligibility-first boards; "
+             "never promise USD job or income"}
+_REMOTE_USD_WORDS=re.compile(r"\b(remote job.*usd|comment remote|"
+  r"work from home guide|pays in usd)\b",re.I)
+_prev_applied_remote_usd=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_remote_usd(clip,index); ap=out["applied"]
+    blob=(clip.get("text","")+" "+ap.get("hook_applied",""))
+    ru=clip.get("remote_usd") or {}
+    if ru or _REMOTE_USD_WORDS.search(blob):
+        funnel=remote_usd_lifestyle_funnel(
+          ru.get("keyword","REMOTE"),
+          deliverable_ready=bool(ru.get("deliverable_ready")),
+          own_account=bool(ru.get("own_account")),
+          india_eligible=ru.get("india_eligible"))
+        ap["remote_usd_lifestyle_funnel"]=funnel
+        if not funnel["ok"]:
+            ap["keyword_cta"]=""
+        note=("Remote USD income is not guaranteed; eligibility "
+              "varies per listing and India tax applies.")
+        if note not in ap.get("seo_description",""):
+            ap["seo_description"]=(ap.get("seo_description","")+
+                                   "\n\n"+note).strip()
+        ap.setdefault("auto_fixes",[]).append(
+          {"warning":"Remote-USD lifestyle funnel",
+           "action":"eligibility boards + tax note + keyword "
+                    "gate attached automatically","applied":True})
+        ap["checklist"]["remote_usd_lifestyle_funnel"]=True
+        ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Smart signals layer (2026-12-23 REA vs paid/OSS clippers) ----------
+_prev_applied_smart=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_smart(clip,index); ap=out["applied"]
+    try:
+        from smart_signals import smart_package
+        sp=smart_package({**clip,"hook":ap.get("hook_applied","")},
+                         recent_hooks=clip.get("recent_hooks"),
+                         recent_niches=clip.get("recent_niches"),
+                         analyze=bool(clip.get("analyze_media")))
+    except Exception as e:
+        sp={"error":str(e)}
+    ap["smart_signals"]=sp
+    if "error" not in sp:
+        # Auto-fix templated hooks: strip generic opener, keep stakes.
+        if not sp["hook_template"]["ok"]:
+            h=ap.get("hook_applied","")
+            fixed=re.sub(r"^(wait for the end|watch till the end)[:\s-]*","",h,flags=re.I).strip()
+            fixed=(fixed[:1].upper()+fixed[1:]) if fixed else h
+            if fixed and fixed!=h:
+                ap["hook_applied"]=fixed
+                ap.setdefault("auto_fixes",[]).append(
+                  {"warning":"templated hook","action":f"hook rewritten: {fixed}",
+                   "applied":True})
+        ap["checklist"]["niche_fit"]=bool(sp["niche"]["pillar"] or
+            clip.get("rights") in ("campaign","permission") or
+            sp["niche"]["niche"]=="unknown")
+        ap["checklist"]["hook_not_templated"]=bool(
+            sp["hook_template"]["ok"] or
+            not re.match(r"(wait for the end|watch till)",ap.get("hook_applied",""),re.I))
+        ap["checklist"]["retention_proxy_ok"]=sp["retention_proxy"]["score"]>=35
+        ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Football AI-drama format (2026-12-23, @godaresai reel DdmCLDQRaNi) ---
+# Observed (19 page posts, top reels 2.2M-6.3M plays): cinematic AI
+# locker-room skits, big-rivalry/transfer what-if/matchday-chaos hooks,
+# dialogue-only escalation chain, bilingual EN+ES captions, ~60-70s,
+# caption retells story beats + 5 hashtags, collab co-authors = distribution.
+# Adopted as ORIGINAL fictional format. Rejected: real-player likeness/
+# voice clones, defamatory claims (bribery etc), copying scenes/dialogue,
+# fake match results presented as real.
+def football_ai_drama(trigger="derby loss",rivalry="two rival clubs",
+                      fictional=True,ai_disclosed=True):
+    beats=["0-2s cold open mid-argument in locker room, no intro",
+      "2-8s captain interrogates one teammate, specific stat roast",
+      "8-18s messenger enters: rival won again (escalation 1)",
+      "18-30s cutaway: rival camp celebrating / gaming, ignores calls",
+      "30-45s captain overreacts, prop smash/chase (visual peak)",
+      "45-58s quiet teammate lands final roast callback on captain",
+      "58-65s freeze on captain face, loop line repeats cold open"]
+    return {"ok":bool(fictional and ai_disclosed),
+      "trigger":trigger,"rivalry":rivalry,"beats":beats,
+      "format":["cinematic photoreal AI skit, fictional players/clubs",
+        "dialogue only, line every 2-4s, no narration",
+        "bilingual captions EN + Hinglish (their EN+ES, ours audience)",
+        "60-70s, 6-8 scenes, new location every ~10s",
+        "caption: CHAOS hook + 3 beat lines + question + 5 hashtags",
+        "collab/tag football pages only with permission"],
+      "casting":"Muse avatar as team analyst + fictional human players; "
+                "never real-player likeness or owner's face",
+      "warnings":["real likeness/voice clone = rights + impersonation risk",
+                  "invented bribery/scandal about real people = defamation",
+                  "fake result must be labelled parody/AI in caption"],
+      "rule":"Rivalry emotion + escalation chain + final roast; "
+             "original fictional characters only"}
+_FOOTBALL_WORDS=re.compile(r"\b(football|derby|locker room|matchday|"
+  r"transfer saga|el clasico|rivalry chaos)\b",re.I)
+_prev_applied_football=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_football(clip,index); ap=out["applied"]
+    blob=(clip.get("text","")+" "+ap.get("hook_applied",""))
+    fb=clip.get("football_drama") or {}
+    if fb or _FOOTBALL_WORDS.search(blob):
+        plan=football_ai_drama(fb.get("trigger","derby loss"),
+          fb.get("rivalry","two rival clubs"),
+          fictional=bool(fb.get("fictional",True)),
+          ai_disclosed=bool(fb.get("ai_disclosed",True)))
+        ap["football_ai_drama"]=plan
+        note="AI parody with fictional players; not a real match report."
+        if note not in ap.get("seo_description",""):
+            ap["seo_description"]=(ap.get("seo_description","")+
+                                   "\n\n"+note).strip()
+        ap.setdefault("auto_fixes",[]).append(
+          {"warning":"Football AI-drama format",
+           "action":"escalation beats + bilingual captions + AI "
+                    "parody disclosure attached","applied":True})
+        ap["checklist"]["football_ai_drama"]=plan["ok"]
+        ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- signal fusion wiring (2026-12-23) ---
+_prev_applied_fusion=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_fusion(clip,index); ap=out["applied"]
+    try:
+        from signal_fusion import escalation_qc, grid_from_transcript, fuse_grid, rank_moments
+        lines=clip.get("lines") or [s.strip() for s in re.split(r"[.!?]",clip.get("text","")) if s.strip()]
+        if ap.get("football_ai_drama"):
+            esc=escalation_qc(lines); ap["escalation_qc"]=esc
+            ap["checklist"]["escalation_ok"]=esc["ok"]
+            ap["checklist_passed"]=all(ap["checklist"].values())
+        words=clip.get("words")
+        if words:
+            dur=float(clip.get("end",0))-float(clip.get("start",0)) or 35
+            ap["moment_ranking"]=rank_moments(fuse_grid(grid_from_transcript(words,dur)),dur)
+    except Exception as e:
+        ap["signal_fusion_error"]=str(e)[:120]
+    return out
