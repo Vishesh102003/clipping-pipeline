@@ -6,3 +6,6 @@ google-api-python-client
 google-auth-oauthlib
 google-auth-httplib2
 PySocks
+python-magic
+mediapipe==0.10.21  # clipsai needs mp.solutions; works with numpy 2.2 despite metadata
+soundfile

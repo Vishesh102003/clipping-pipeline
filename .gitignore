@@ -14,3 +14,5 @@ campaign-sources.json
 .env.*
 *.token.json
 client_secrets.json
+secrets/hf_token.txt
+*hf_token*
