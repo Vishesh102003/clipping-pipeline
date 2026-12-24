@@ -118,6 +118,7 @@ def yt_cc_candidates(svc, cfg, topics, seen):
     for q in queries[:5]:  # search.list = 100 quota units each; cap it
         try:
             resp = svc.search().list(part="snippet", q=q, type="video",
+                                     regionCode="IN", relevanceLanguage="en",
                                      videoLicense="creativeCommon",
                                      order="viewCount", maxResults=15,
                                      publishedAfter=published_after).execute()
@@ -297,21 +298,24 @@ def cmd_learn(a):
                              + 0.5 * math.log10(r["views_per_hour"] + 1)
                              + min(0.3, r["like_rate"] * 2)
                              + min(0.3, r["comment_rate"] * 10), 3)
-    mean_out = sum(r["outcome"] for r in rows) / len(rows)
+    # RCA 2026-12-24: 1-view reused clips poison learning (noise boosts).
+    # Only >=10-view videos teach weights; all rows still reported.
+    learn_rows = [r for r in rows if r["views"] >= 10] or rows
+    mean_out = sum(r["outcome"] for r in learn_rows) / len(learn_rows)
     def group(keyfn):
         g = defaultdict(list)
-        for r in rows:
+        for r in learn_rows:
             k = keyfn(r)
             if k: g[k].append(r["outcome"] - mean_out)
         return {k: {"n": len(v), "lift": round(sum(v) / len(v) * len(v) / (len(v) + 5), 3)}
                 for k, v in g.items()}
     kw = defaultdict(list)
-    for r in rows:
+    for r in learn_rows:
         for w in set(words(r["title"])): kw[w].append(r["outcome"] - mean_out)
     keyword_boost = {w: round(max(-6, min(6, sum(v) / len(v) * 8 * len(v) / (len(v) + 5))), 2)
                      for w, v in kw.items() if len(v) >= 2}
     weights = {
-        "updated_at_ist": datetime.now(IST).isoformat(), "videos_learned": len(rows),
+        "updated_at_ist": datetime.now(IST).isoformat(), "videos_learned": len(learn_rows), "videos_total": len(rows), "learn_min_views": 10,
         "mean_log_views": round(mean_out, 3),
         "hook_angle_lift": group(lambda r: r["features"].get("hook_angle")),
         "grade_lift": group(lambda r: r["features"].get("grade")),
@@ -321,7 +325,7 @@ def cmd_learn(a):
         "niche_lift": group(lambda r: (r["features"].get("smart_signals") or {})
                             .get("niche", {}).get("niche")),
         "experiment_checkpoints_h": [2, 24, 72],
-        "subscore_multipliers": _subscore_multipliers(rows, mean_out),
+        "subscore_multipliers": _subscore_multipliers(learn_rows, mean_out),
         "note": "Shrinkage n/(n+5); lifts are log10-view units. Small n = small moves."}
     save_json(ROOT / "learned-weights.json", weights)
     save_json(ROOT / "analytics-ledger.json", {r["video_id"]: r for r in rows})

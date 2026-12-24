@@ -22,8 +22,8 @@ def rights(a):
         die("Pass --rights own|permission|campaign AND --confirm-rights")
 def cmd_download(a):
     rights(a);INPUT.mkdir(parents=True,exist_ok=True)
-    cmd=[sys.executable,"-m","yt_dlp","-f",f"bv*[vcodec^=avc1][height<={a.height}]+ba[acodec^=mp4a]/bv*[height<={a.height}]+ba/b[height<={a.height}]",
-      "--merge-output-format","mp4","--concurrent-fragments","4",
+    cmd=[sys.executable,"-m","yt_dlp","--js-runtimes","node","--remote-components","ejs:github","-f",f"bv*[height<={a.height}]+ba/b[height<={a.height}]/b",
+      "--merge-output-format","mp4","--concurrent-fragments","4","--ignore-errors",
       "--write-subs","--write-auto-subs","--sub-langs",a.sub_langs,
       "--convert-subs","srt","-o",str(INPUT/"%(id)s-%(title).60s.%(ext)s")]
     if a.section: cmd+=["--download-sections",f"*{a.section}","--force-keyframes-at-cuts"]
@@ -385,7 +385,7 @@ def cmd_campaign(a):
 def cmd_run(a):
     t0=time.time();cmd_download(a)
     newest=max(INPUT.glob("*.mp4"),key=lambda p:p.stat().st_mtime)
-    a.input=str(newest);a.transcript=None;a.clipsai=False;a.force=False
+    a.input=str(newest);a.transcript=None;a.clipsai=False;a.force=False;a.top=getattr(a,"top",8)
     cmd_clips(a);print(f"Done {time.time()-t0:.1f}s STOPPED at approval gate")
 def cmd_doctor(a):
     import speaker_track
@@ -403,6 +403,51 @@ def cmd_speaker_resize(a):
     if a.crops_out: Path(a.crops_out).write_text(json.dumps(crops,indent=1))
     speaker_track.render_crops(a.input,crops,a.out)
     print("Exported",a.out)
+def cmd_prompt_clip(a):
+    import opus_parity as op
+    t=a.transcript or transcript_for(a.input,a)
+    segs=json.loads(Path(t).read_text()).get("segments",[])
+    picked=op.prompt_to_clip(segs,a.prompt,top=a.top,target=a.max_seconds,genre=a.genre)
+    for c in picked: print(f"PROMPT-CLIP {c['start']:.1f}-{c['end']:.1f}s score={c['prompt_score']} matched={c['matched']} {c['text'][:90]!r}")
+    _save(a.input,[(c["start"],c["end"],c["text"],c) for c in picked],transcript=t)
+def cmd_opus_edit(a):
+    """Free Opus-style edit: multi-aspect reframe, speech enhance, colour,
+    upscale-sharpen, logo overlay, own-file B-roll insert, filler/pause cut."""
+    import opus_parity as op
+    w,h=op.ASPECTS[a.aspect]
+    vf=f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},fps=30,setsar=1"
+    if a.color: vf+=",eq=contrast=1.06:saturation=1.12:brightness=0.02"
+    if a.upscale: vf+=",unsharp=5:5:0.8:5:5:0.0"
+    af="loudnorm=I=-14:TP=-1.5:LRA=11"
+    if a.enhance: af="highpass=f=80,afftdn=nf=-25,acompressor=threshold=-18dB:ratio=3,"+af
+    inputs=["-i",a.input]; fc=f"[0:v]{vf}[v0]"; last="v0"; idx=1
+    if a.broll:
+        inputs+=["-i",a.broll]
+        fc+=f";[{idx}:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},trim=0:{a.broll_dur},setpts=PTS-STARTPTS+{a.broll_at}/TB[bv]"
+        fc+=f";[{last}][bv]overlay=enable='between(t,{a.broll_at},{a.broll_at+a.broll_dur})'[v{idx}]"; last=f"v{idx}"; idx+=1
+    if a.logo:
+        inputs+=["-i",a.logo]
+        fc+=f";[{idx}:v]scale=140:-1[lg];[{last}][lg]overlay=W-w-24:24[v{idx}]"; last=f"v{idx}"; idx+=1
+    Path(a.out).parent.mkdir(parents=True,exist_ok=True)
+    run(["ffmpeg","-v","error","-y"]+inputs+["-filter_complex",fc,"-map",f"[{last}]","-map","0:a?",
+      "-af",af,"-c:v","libx264","-preset","superfast","-crf","22","-pix_fmt","yuv420p",
+      "-profile:v","high","-level","4.0","-movflags","+faststart","-shortest",a.out])
+    print(f"OpusEdit {a.out} {w}x{h} aspect={a.aspect}")
+def cmd_nle_export(a):
+    import opus_parity as op
+    segs=json.loads(Path(a.transcript).read_text()).get("segments",[])
+    Path(a.out_xml).write_text(op.nle_xml(Path(a.input).name,segs))
+    Path(a.out_srt).write_text(op.to_srt(segs)); print("NLE",a.out_xml,a.out_srt)
+def cmd_opus_features(a):
+    import opus_parity as op
+    from collections import Counter
+    print(json.dumps({"counts":Counter(v["status"] for v in op.FEATURE_MATRIX.values()),
+      "features":op.FEATURE_MATRIX},indent=1,default=dict))
+def cmd_opus_chat(a):
+    import opus_parity as op; print(json.dumps(op.parse_chat_edit(a.message),indent=1))
+def cmd_recipe(a):
+    import opus_parity as op
+    print(json.dumps(op.RECIPES if not a.name else op.RECIPES[a.name],indent=1))
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(required=True)
     for name in ("download","run"):
@@ -410,7 +455,7 @@ def main():
         d.add_argument("--rights",choices=["own","permission","campaign"]);d.add_argument("--confirm-rights",action="store_true")
         d.add_argument("--height",type=int,default=720,help="max height (default 720)")
         d.add_argument("--section",help="e.g. 00:10:00-00:20:00 download only this part")
-        d.add_argument("--sub-langs",default="en,hi",help="exact langs; en.* caused HTTP 429 on auto-translated tracks")
+        d.add_argument("--sub-langs",default="en",help="exact langs; en.* caused HTTP 429 on auto-translated tracks")
         if name=="run":d.add_argument("--model",default="base");d.add_argument("--language",default="");d.add_argument("--max-seconds",type=int,default=45)
         d.set_defaults(fn=cmd_download if name=="download" else cmd_run)
     t=sub.add_parser("transcribe");t.add_argument("input");t.add_argument("--model",default="base")
@@ -453,5 +498,23 @@ def main():
     sr=sub.add_parser("speaker-resize",help="speaker-tracking 9:16 (ClipsAI+Pyannote, HF token in secrets/hf_token.txt)")
     sr.add_argument("input");sr.add_argument("--out",required=True)
     sr.add_argument("--crops-out");sr.set_defaults(fn=cmd_speaker_resize)
+    pc=sub.add_parser("prompt-clip",help="prompt/topic-to-clip search (Opus ClipAnything-style, free)")
+    pc.add_argument("input");pc.add_argument("--prompt",required=True);pc.add_argument("--genre",default="")
+    pc.add_argument("--transcript");pc.add_argument("--model",default="base");pc.add_argument("--language",default="")
+    pc.add_argument("--force",action="store_true");pc.add_argument("--max-seconds",type=int,default=45)
+    pc.add_argument("--top",type=int,default=5);pc.set_defaults(fn=cmd_prompt_clip)
+    oe=sub.add_parser("opus-edit",help="multi-aspect reframe+enhance+colour+logo+B-roll (free)")
+    oe.add_argument("input");oe.add_argument("--out",required=True)
+    oe.add_argument("--aspect",choices=["9:16","1:1","4:5","16:9"],default="9:16")
+    oe.add_argument("--logo");oe.add_argument("--broll");oe.add_argument("--broll-at",type=float,default=6)
+    oe.add_argument("--broll-dur",type=float,default=2.5);oe.add_argument("--enhance",action="store_true")
+    oe.add_argument("--color",action="store_true");oe.add_argument("--upscale",action="store_true")
+    oe.set_defaults(fn=cmd_opus_edit)
+    ne=sub.add_parser("nle-export",help="Premiere/DaVinci FCP7 XML + SRT")
+    ne.add_argument("input");ne.add_argument("--transcript",required=True)
+    ne.add_argument("--out-xml",required=True);ne.add_argument("--out-srt",required=True);ne.set_defaults(fn=cmd_nle_export)
+    rc=sub.add_parser("recipe",help="saved editing recipes");rc.add_argument("--name",default="");rc.set_defaults(fn=cmd_recipe)
+    of=sub.add_parser("opus-features",help="verified Opus parity matrix");of.set_defaults(fn=cmd_opus_features)
+    oc=sub.add_parser("opus-chat",help="AI-Producer-style chat edit parser");oc.add_argument("message");oc.set_defaults(fn=cmd_opus_chat)
     a=p.parse_args();a.fn(a)
 if __name__=="__main__":main()

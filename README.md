@@ -495,3 +495,13 @@ Implemented clean-room, free/CPU:
 Honest: scores/proxies are heuristics until Viewed%/APV data (~30 posts);
 off-pillar reused clips will now fail checklist unless campaign/
 permission rights or own commentary - that is intentional.
+
+## OpusClip parity (clean-room, free)
+`opus_parity.py` + `OPUSCLIP-REVERSE.md`: prompt/topic-to-clip
+(`pipeline.py prompt-clip --prompt "..."`), 0-99 virality, caption styles,
+brand kit/vocab, filler/pause cleanup plan, transcript edits, B-roll +
+motion-graphics plans, Recipes (`pipeline.py recipe`), multi-aspect
+9:16/1:1/4:5/16:9 + speech enhance/colour/upscale-sharpen/logo/B-roll
+(`pipeline.py opus-edit`), Premiere/DaVinci XML+SRT (`pipeline.py nle-export`).
+Wired into growth.applied_package. AI dubbing/eye-contact/true AI upscale
+not free-local — not faked.

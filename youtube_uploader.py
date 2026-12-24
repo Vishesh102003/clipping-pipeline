@@ -206,18 +206,18 @@ def ensure_shorts_metadata(title, description, tags):
 
 
 UPLOAD_HISTORY = BASE / "upload-history.json"
-DAILY_UPLOAD_LIMIT = 10  # observed channel limit 2026-12-22; raise only after Advanced access proven
+DAILY_UPLOAD_LIMIT = 100  # API ceiling (videos.insert/day); Advanced features verified 2026-12-23, no self-imposed cap
 
 
 def upload_guard(privacy="public", publish_at=None, allow_private_test=False):
-    """Rolling-24h guard: max 10 uploads (private/unlisted/scheduled count too).
+    """Rolling-24h guard: max 100 uploads (API ceiling) (private/unlisted/scheduled count too).
     Refuses private/unlisted test uploads unless explicitly allowed — they burn
     the same slots as public Shorts. Returns (used, next_slot_utc)."""
     from datetime import datetime, timezone, timedelta
     now = datetime.now(timezone.utc)
     if privacy != "public" and not publish_at and not allow_private_test:
         sys.exit("PRIVATE TEST BLOCKED: private/unlisted uploads count toward the "
-                 "10/24h channel limit. Use --dry-run, or --allow-private-test if deliberate.")
+                 "daily channel limit. Use --dry-run, or --allow-private-test if deliberate.")
     data = json.loads(UPLOAD_HISTORY.read_text()) if UPLOAD_HISTORY.exists() else {"uploads": []}
     limit = int(data.get("limit_per_24h", DAILY_UPLOAD_LIMIT))
     times = []

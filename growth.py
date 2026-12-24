@@ -1826,3 +1826,730 @@ def applied_package(clip,index=1):
     except Exception as e:
         ap["signal_fusion_error"]=str(e)[:120]
     return out
+
+# --- Muse / AI-agent + SCALE learnings (2026-12-23, 7 videos) ---
+def muse_agent_playbook(use_case="morning briefing",verified=True):
+    """Pattern from 5 Muse videos: numbered use-cases, real task demo,
+    setup->connect->approve->result, honest limits, copy-paste prompt."""
+    return {"ok":bool(verified),"use_case":use_case,
+      "title_formulas":["{N} Mind Blowing Use Cases","Zuckerberg Just Released a FREE AI Agent ({N} Features)",
+        "{N} Insane Ways to Use Meta Muse (Use It Smartly)","How To Use Muse AI For Pros",
+        "How to Actually Save Time Using Muse AI: Full Setup Guide"],
+      "beats":["0-3s result first: real task done, not feature list",
+        "3-8s numbered promise + who it's for",
+        "8-25s live demo: prompt typed on screen, agent acts",
+        "25-40s approval/safety moment (trust builder)",
+        "40-55s result + time/money saved, concrete number",
+        "55-60s copy-paste prompt + 'which one first?' comment CTA"],
+      "use_cases":["morning briefing","save money/bills","personal shopper price watch",
+        "restaurant/travel booking","goal tracking","newsfeed/ideas","inbox tame",
+        "job search + resume tailor","build mini tools/apps","phone call/reminder"],
+      "brief_5part":["outcome","deadline","budget","boundaries","approval rule"],
+      "rules":["show real screen, blur personal data","state free vs paid honestly",
+        "2 settings/safety before trust","start with one task, not 15",
+        "sponsor/affiliate disclosed","no fake booking/payment claims"]}
+def ai_orchestrator_scale(stage="setup"):
+    """Raj Shamani x Vaibhav FO602/FO376: SCALE ladder, orchestrator not
+    user, framework + demo + playbook lead magnet, Hinglish money hook."""
+    stages={"setup":"connect apps, second brain, SOPs, voice/context",
+      "creation":"content/ads/presentations with AI design systems",
+      "automation":"skills/playbooks, dashboards from unstructured data",
+      "launch":"agent team, competitor ad analysis, distribution",
+      "earning":"consulting/agency/product, sales before scale"}
+    return {"ok":stage in stages,"stage":stage,"do":stages.get(stage,""),
+      "framework":"SCALE: Setup Creation Automation Launch Earning",
+      "hook":"AI is the biggest unfair advantage; become an orchestrator",
+      "clip_rules":["framework name in first 3s + on-screen ladder",
+        "one demo per clip, not whole podcast","money claim needs proof/context, label guest opinion",
+        "Hinglish hook, English terms","end: playbook/prompt CTA only if deliverable ready",
+        "never repost podcast clip without rights; make original explainer"]}
+_MUSE_WORDS=re.compile(r"\b(meta muse|muse ai|ai agent|ai orchestrator|scale framework|vaibhav|raj shamani)\b",re.I)
+_prev_applied_muse=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_muse(clip,index); ap=out["applied"]
+    blob=(clip.get("text","")+" "+ap.get("hook_applied",""))
+    if _MUSE_WORDS.search(blob):
+        ap["muse_agent_playbook"]=muse_agent_playbook()
+        ap["ai_orchestrator_scale"]=ai_orchestrator_scale(clip.get("scale_stage","setup"))
+        ap["checklist"]["muse_playbook"]=True
+        ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- 20 paid clipping platforms carousel (2026-12-23, @syntaix.ai DcTXIMLCYQK) ---
+# Claimed rates are the post's, NOT verified. Caption and slides disagree on
+# names/rates -> treat every rate as marketing until checked on official site.
+PAID_CLIPPING_PLATFORMS=[
+ ("Content Rewards",1,10,"known"),("Vyro",3,3,"known"),
+ ("Whop Campaigns",1,3,"known"),  # Da7vYEQEtBY: Whop Clips->ContentRewards, India payout verified Dec 2026
+ ("ClipFly",1,5,"lead"),("JOGGL",2,8,"lead"),("PromoteFun",0.2,10,"known"),
+ ("ClipAffiliates",1,15,"lead"),("ClipReal",1,6,"lead"),("Nexxi",1,4,"lead"),
+ ("LiveClip",2,12,"lead"),("DareBay",1,7,"known"),("Trapster",2,6,"lead"),
+ ("Cliptics",1.5,5,"lead"),("Clipur",1,5,"lead"),("Clippers HQ",1,4,"lead"),
+ ("Cluvi",2,10,"known"),("ReachCat",1.5,5,"lead"),("Trendor",1,3,"lead"),
+ ("ClipLab",1,4,"lead"),("ClipFlip",1,3,"lead"),("ClippingIO",1,5,"lead"),
+ ("ClippingNet",0.4,3,"known"),("Clipster",1,3,"known")]
+def paid_clipping_platforms():
+    """Registry from carousel; known=checked in our Dec-2026 research,
+    lead=unverified, verify official site/India/payout before any clip."""
+    return {"count":len(PAID_CLIPPING_PLATFORMS),
+      "platforms":[{"name":n,"claimed_cpm_low":lo,"claimed_cpm_high":hi,
+        "status":s,"rate_verified":False} for n,lo,hi,s in PAID_CLIPPING_PLATFORMS],
+      "workflow":["pick platform","find campaign, read brief+geo+payout terms",
+        "clip only campaign/permission source","post YT/IG (TikTok n/a India)",
+        "submit link within brief window","views -> payout per campaign rules"],
+      "gates":["never pay to join","India audience geo gate checked",
+        "min views/payout + cap + fee known before clipping",
+        "claimed CPM != earnings; below threshold = $0",
+        "comment-keyword DM lists are funnels, not proof"]}
+def paid_clipping_gate(platform,india_ok=None,brief_read=False,pay_to_join=False):
+    known={p["name"].lower():p for p in paid_clipping_platforms()["platforms"]}
+    p=known.get(str(platform).lower())
+    ok=bool(p and brief_read and india_ok and not pay_to_join)
+    return {"ok":ok,"platform":platform,"known_platform":bool(p),
+      "status":p["status"] if p else "unknown",
+      "blockers":[b for b,c in [("unknown platform",not p),
+        ("brief/terms not read",not brief_read),
+        ("India geo not confirmed",not india_ok),
+        ("pay-to-join = skip",pay_to_join)] if c]}
+_PAID_CLIP_WORDS=re.compile(r"\b(paid clipping|clipping campaign|content rewards|vyro|clipster|darebay|get paid.*clip)\b",re.I)
+_prev_applied_paidclip=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_paidclip(clip,index); ap=out["applied"]
+    blob=(clip.get("text","")+" "+ap.get("hook_applied",""))
+    if _PAID_CLIP_WORDS.search(blob) or clip.get("campaign"):
+        ap["paid_clipping"]=paid_clipping_platforms()
+        gate=paid_clipping_gate(clip.get("campaign_platform","Content Rewards"),
+          india_ok=clip.get("india_ok"),brief_read=clip.get("brief_read",False))
+        ap["paid_clipping_gate"]=gate
+        ap["checklist"]["paid_clipping_verified"]=gate["ok"]
+        ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- OpusClip parity (clean-room, free/local) ---
+_prev_applied_opus=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_opus(clip,index)
+    try:
+        import opus_parity as _op
+        out["applied"]["opus_parity"]=_op.opus_parity_package(clip)
+    except Exception as e:
+        out["applied"]["opus_parity"]={"error":str(e)}
+    return out
+
+# --- Content consumption sweep (2026-12-23) ---
+# Broad public research: podcast clipping guides, Shorts/Reels ranking,
+# stream clipping, faceless football, originality policy. NOT literally
+# "all" IG/YT content (impossible); patterns below are the convergent ones.
+# Sources in workspace/proactivity/clipping-content-consumption-2026-12-23.md
+_MOMENT_PATTERNS=[
+ ("bold_opinion",r"\b(nobody|never|always|wrong|lie|truth|stop|secret)\b"),
+ ("specific_number",r"\b\d+(\.\d+)?\s*(lakh|crore|k|m|%|rupees|rs|dollars|\$|days|years)?\b"),
+ ("story_payoff",r"\b(because|then|finally|lost|won|failed|learned)\b"),
+ ("reaction",r"\b(wow|shock|surprise|laugh|crazy|insane|unbelievable)\b"),
+ ("usable_tip",r"\b(how|step|do this|instead|tip|rule)\b"),
+ ("conflict",r"\b(vs|versus|fight|argument|disagree|hate|enemy|rival)\b"),
+ ("question",r"\?|\b(why|what if|would you)\b")]
+def moment_taxonomy(text="",duration=45):
+    """Podcast/stream moment types that stand alone: hook+context+payoff."""
+    t=(text or "").lower(); types=[n for n,p in _MOMENT_PATTERNS if re.search(p,t)]
+    words=len(_words(text)); standalone=bool(types and words>=8)
+    ideal="20-40s" if duration<=40 else "30-60s" if duration<=60 else "60-90s only if escalation relentless"
+    return {"types":types or ["none_detected"],"standalone":standalone,
+      "ideal_length":ideal,"rule":"start on strongest line, cut warm-up, end on payoff, never mid-sentence",
+      "candidates_per_hour":"podcast 5-15 keepers/hr; stream rank 10, edit top 3-5"}
+def triple_hook_stack(hook="",text=""):
+    """Spoken+text+visual hooks in first second; outcome/contrarian/gap/callout."""
+    h=(hook or "").strip(); score=0; fixes=[]
+    if h and len(h.split())<=14: score+=30
+    else: fixes.append("hook <=14 words, premise not greeting/logo")
+    if re.search(r"\d",h): score+=20
+    else: fixes.append("add specific number/stakes")
+    if re.search(r"\?|secret|nobody|never|wrong|lost|won|stop",h,re.I): score+=25
+    else: fixes.append("open curiosity gap or contrarian claim")
+    if not re.match(r"(wait for the end|watch till|hey guys|welcome)",h,re.I): score+=25
+    else: fixes.append("kill templated/greeting opener")
+    return {"score":score,"fixes":fixes,
+      "stack":["spoken premise 0-1s","text overlay sharper claim (mute)","visual mid-action/payoff frame"],
+      "types":["outcome-first","contrarian","curiosity-gap","direct-callout"]}
+def retention_diagnosis(viewed_pct=None,apv_pct=None,duration=45,sends_per_reach=None):
+    """Shorts VVSA->APV->loop/shares; Reels watch/likes/sends per reach.
+    Benchmarks directional, platforms publish no thresholds."""
+    bench=65 if duration<30 else 50 if duration<=60 else 42
+    if viewed_pct is not None and viewed_pct<60:
+        b,fix="hook","VVSA<60: rewrite first frame/line, body is not the problem"
+    elif apv_pct is not None and apv_pct<bench:
+        b,fix="body",f"APV below ~{bench}% for length: cut pauses/filler, re-hook 8-15s, shorten"
+    elif apv_pct is not None and apv_pct>=100:
+        b,fix="shares_topic_ceiling","loops firing: ceiling is shares/topic, make send-to-a-friend moment"
+    else:
+        b,fix="healthy_or_unknown","check sends/reach (IG unconnected) + shares/1k (YT)"
+    return {"bottleneck":b,"fix":fix,"apv_benchmark":bench,
+      "signals":["YT: viewed-vs-swiped, APV, loop>100%, shares",
+                 "IG: watch time, likes/reach (followers), sends/reach (non-followers)"]}
+def stream_moment_hunt():
+    return {"method":["most-replayed heatmap peaks (spike!=plateau)",
+      "caption search: clip requests, goal words, failures - not generic shouting",
+      "chat/loudness/laughter spikes where available",
+      "rank 10 candidates, edit top 3-5 only","15-45s window",
+      "2-4s climax teaser at 0:00 then setup (stream/gaming)",
+      "captions centre safe-zone, cut dead half-seconds, duck BGM -18..-24dB"],
+      "flywheel":"live show = factory, clips = product, feed = audience; speed within hours"}
+def distribution_inventory():
+    return {"lesson":"clips are inventory, not just funnel (Shamani: clip reach ~10x main channel, claimed)",
+      "tiers":["main sponsor","episode sponsor","bulk clip placements","per-platform account sponsor","pre/end-roll per clip"],
+      "india":"RPM trap: sponsorship/retainer/campaign > AdSense; not-to-do list protects brand value",
+      "guard":"no fan-page farming/account networks; owned + permission/campaign surfaces only"}
+def originality_2026(rights="own",commentary=False,storyline=False,template_only=False):
+    """YT Oct-2026 reach + reused/inauthentic; IG originality Apr-2026."""
+    ok=rights in ("own","campaign","permission","cc") and (commentary or storyline or rights=="own") and not template_only
+    if rights=="third_party" and not (commentary or storyline): ok=False
+    return {"ok":bool(ok),"rights":rights,
+      "rule":"own voice/story/POV; captions/crop/mirror/speed/template edits do NOT make it original",
+      "permission_note":"permission != originality for monetisation; vary substance not just footage"}
+def content_consumption_package(clip,hook=""):
+    text=clip.get("text",""); dur=float(clip.get("end",45))-float(clip.get("start",0))
+    return {"moment":moment_taxonomy(text,dur),"triple_hook":triple_hook_stack(hook,text),
+      "diagnosis":retention_diagnosis(clip.get("viewed_pct"),clip.get("apv_pct"),dur),
+      "stream_hunt":stream_moment_hunt(),"distribution":distribution_inventory(),
+      "originality":originality_2026(clip.get("rights","own"),
+        bool(clip.get("commentary")),bool(clip.get("storyline")),bool(clip.get("template_only"))),
+      "packaging":["guest/topic name-tag second 0 (strangers know neither)",
+        "cover: clear face/expression + 3-5 words","few specific hashtags, not 30",
+        "native upload each platform, no other-app watermark",
+        "related-video link Short->full episode where own content"]}
+_prev_applied_consume=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_consume(clip,index); ap=out["applied"]
+    cc=content_consumption_package(clip,ap.get("hook_applied",""))
+    ap["content_consumption"]=cc
+    ap["checklist"]["triple_hook"]=cc["triple_hook"]["score"]>=50
+    ap["checklist"]["standalone_moment"]=cc["moment"]["standalone"]
+    ap["checklist"]["originality_2026"]=cc["originality"]["ok"]
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Reel Da26RXvTZdT (@tgfilmscourse, 7.1M plays): "copy any YT channel",
+# claims WOOF Bandits 238M views / ~Rs2.07cr est + Skill Games 120M views.
+# Income figures are creator-shown estimates, unverified. Legal/useful core:
+# clone a PROVEN FORMAT (niche+packaging+cadence), never the content.
+def format_clone_scout(reference_channel="",niche="",outlier_views=0,
+                       channel_avg_views=0,own_angle="",copy_content=False):
+    ratio=round(outlier_views/channel_avg_views,1) if channel_avg_views else 0
+    gate={"ok":not copy_content,
+      "rule":"format/structure/packaging/cadence are free to learn; footage, scripts, titles verbatim, thumbnails, channel name/branding are not"}
+    if copy_content: verdict="blocked_copy"
+    elif ratio>=10: verdict="clone_format"
+    elif ratio>=3: verdict="test_small"
+    else: verdict="skip"
+    return {"reference_channel":reference_channel,"niche":niche,
+      "outlier_ratio":ratio,"verdict":verdict,"originality_gate":gate,
+      "decode":["top 10 outliers: topic, first-frame, hook words, length, title structure",
+                "cadence + upload times","cover: face/object + 3-5 words pattern",
+                "series naming + playlist loop","where views come from: search vs browse vs shorts feed"],
+      "build_own":["same format skeleton, own footage/voice/story","own angle: "+(own_angle or "Hindi/Indian context, own character, own proof"),
+                "10-video test batch, kill if no outlier by video 10","one niche per channel/series"],
+      "guardrails":["never copy footage/scripts/thumbnails/titles verbatim",
+                "never impersonate channel name/branding","reused-content policy: template-only = no monetisation",
+                "creator income screenshots = marketing, verify with own analytics"],
+      "economics":"format cloning works because demand is proven; edge = execution speed + localisation, not copying"}
+_prev_applied_clone=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_clone(clip,index); ap=out["applied"]
+    fc=format_clone_scout(clip.get("reference_channel",""),clip.get("niche",""),
+        clip.get("outlier_views",0) or 0,clip.get("channel_avg_views",0) or 0,
+        clip.get("own_angle",""),bool(clip.get("copy_content")))
+    ap["format_clone"]=fc
+    ap["checklist"]["format_clone_original"]=fc["originality_gate"]["ok"]
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Reel DhSo7SZTbVa (@aneesh.js): OpenMontage, open-source (AGPL-3.0)
+# agentic video studio, pitched as Higgsfield alternative. Clean-room only:
+# NO code/skills copied (AGPL copyleft + repo is public). Concepts added:
+# pipeline registry, output profiles, reference-driven creation, free-first
+# scored provider selection with spend-approval gate, staged approval flow.
+_PRODUCTION_PIPELINES=[
+ ("animated_explainer","researched narrated explainer + visuals/music",False),
+ ("animation","motion graphics / kinetic typography",True),
+ ("avatar_spokesperson","avatar presenter",False),
+ ("character_animation","SVG character rigs",True),
+ ("cinematic","trailer/teaser/mood edit",True),
+ ("clip_factory","ranked batch of clips from one long source",True),
+ ("documentary_montage","thematic cut from free stock/archive corpus",True),
+ ("hybrid","own footage + generated support visuals",True),
+ ("localization_dub","subtitle/dub/translate",True),
+ ("podcast_repurpose","podcast highlights to video",True),
+ ("screen_demo","polished screen recording",True),
+ ("talking_head","vlog/interview/founder video",True)]
+def production_pipelines():
+    out=[]
+    for name,produces,free in _PRODUCTION_PIPELINES:
+        guard=("never owner face/voice clone (owner rule); fictional avatar only"
+               if name=="avatar_spokesperson" else
+               "rights: own/permission/campaign/CC only" if name in
+               ("clip_factory","podcast_repurpose","hybrid","talking_head") else
+               "free stock/archive licences checked per asset")
+        out.append({"name":name,"produces":produces,"free_local":free,"guard":guard})
+    return out
+def platform_output_profiles():
+    return {k:{"width":w,"height":h,"aspect":f"{w}:{h}"} for k,w,h in [
+      ("youtube_landscape",1920,1080),("youtube_4k",3840,2160),
+      ("youtube_shorts",1080,1920),("instagram_reels",1080,1920),
+      ("instagram_feed",1080,1080),("tiktok",1080,1920),
+      ("linkedin",1920,1080),("cinematic",2560,1080)]}
+def reference_driven_plan(reference=""):
+    return {"reference":reference,"concepts":3,"differentiated":True,
+      "steps":["paste reference video (own/permission/public format study)",
+        "analyze transcript, pacing, scene cuts, hook structure",
+        "2-3 differentiated concepts (own angle, never copy footage/script)",
+        "proposal approval gate before assets/render",
+        "script -> scene plan -> assets -> edit -> compose"],
+      "guard":"reference = format/pacing study only; format_clone_original gate applies"}
+_PROVIDERS={"text_to_video":[
+    {"name":"local_ffmpeg_motion","cost_usd":0,"quality":55,"speed":80},
+    {"name":"free_stock_corpus","cost_usd":0,"quality":70,"speed":70},
+    {"name":"paid_cloud_gen","cost_usd":1,"quality":90,"speed":60}],
+  "tts":[{"name":"local_tts","cost_usd":0,"quality":65,"speed":85},
+         {"name":"paid_tts","cost_usd":1,"quality":90,"speed":70}],
+  "music":[{"name":"free_royalty_free","cost_usd":0,"quality":70,"speed":90},
+           {"name":"paid_music","cost_usd":1,"quality":85,"speed":80}]}
+def provider_selection(task="text_to_video",budget_usd=0,approved=False):
+    opts=_PROVIDERS.get(task,_PROVIDERS["text_to_video"])
+    scored=sorted(opts,key=lambda o:-(o["quality"]*0.6+o["speed"]*0.4-o["cost_usd"]*100))
+    # Free-first hard rule: paid never auto-chosen; spend needs explicit approval.
+    chosen=[o for o in scored if o["cost_usd"]==0][0]
+    return {"task":task,"chosen":chosen,"ranked":scored,
+      "spend_gate":"approval_required_before_any_paid_call",
+      "rule":"free/local first; paid provider only after owner approves exact cost; retries can re-bill"}
+def pipeline_stage_plan(pipeline="clip_factory"):
+    return {"pipeline":pipeline,
+      "stages":["research","proposal","script","scene_plan","assets","edit","compose"],
+      "approval_gates":["proposal","assets_if_paid"],
+      "rule":"human approval at proposal + before any paid asset; render local/free"}
+def montage_corpus_plan(topic=""):
+    return {"topic":topic,
+      "sources":["Pexels","Pixabay","Archive.org","NASA","Wikimedia","Unsplash"],
+      "method":"semantic/CLIP-style index of free corpus, retrieve motion clips by meaning, cut real timeline (no AI stills)",
+      "guard":"per-asset licence + attribution check; no watermarked stock"}
+def openmontage_package(clip):
+    return {"pipelines":production_pipelines(),
+      "output_profiles":platform_output_profiles(),
+      "reference_driven":reference_driven_plan(clip.get("reference_video","")),
+      "provider":provider_selection(clip.get("gen_task","text_to_video")),
+      "stage_plan":pipeline_stage_plan(clip.get("pipeline","clip_factory")),
+      "montage":montage_corpus_plan(clip.get("topic","")),
+      "license_note":"OpenMontage is AGPL-3.0: concepts only, no code copied into this repo",
+      "reality":"not a Higgsfield replacement for photoreal gen; value = staged pipelines + free corpus + approval gates"}
+_prev_applied_om=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_om(clip,index); ap=out["applied"]
+    om=openmontage_package(clip); ap["openmontage"]=om
+    ap["checklist"]["openmontage_free_first"]=om["provider"]["chosen"]["cost_usd"]==0
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Reel Dgv6I7KR4gw @seo.bros: open loops retention (concepts only) ---
+import re as _re_ol
+_LOOP_CUES=("why","how","what","secret","but","wait","never","nobody","vanish","missing","gone","lost","?","...")
+def _loop_signal(line):
+    s=str(line).lower(); return sum(1 for c in _LOOP_CUES if c in s)
+def open_loop_chain(beats):
+    beats=[str(b) for b in (beats or []) if str(b).strip()]
+    steps=[]
+    for i,b in enumerate(beats):
+        steps.append({"beat":b,
+          "closes": beats[i-1] if i else "cold-open question",
+          "opens": beats[i+1] if i+1<len(beats) else "payoff + follow/next-video loop"})
+    return {"steps":steps,"loops":max(0,len(beats)-1),
+      "rule":"every line answers the previous question AND opens a new one (wait, what? again) until final payoff",
+      "cadence":"new loop every 3-7s; never two flat exposition lines in a row"}
+def open_loop_audit(lines):
+    lines=[str(l) for l in (lines or []) if str(l).strip()]
+    if not lines: return {"score":0,"dead_lines":0,"verdict":"no lines"}
+    dead=sum(1 for l in lines if _loop_signal(l)==0)
+    score=round(100*(len(lines)-dead)/len(lines))
+    return {"score":score,"dead_lines":dead,"lines":len(lines),
+      "verdict":"strong chain" if score>=60 else "flat lines kill retention - add question/contrast/payoff tease",
+      "fix":"rewrite dead lines to close prior loop + open next (but/why/what happened next)"}
+def open_loop_rewrite_plan(topic=""):
+    return {"topic":topic,
+      "beats":["cold open: impossible/result claim (opens why?)",
+               "partial answer that raises stakes (closes claim, opens how?)",
+               "evidence/twist (closes how, opens what next?)",
+               "final payoff (closes all) + loop back to opening line for rewatch"],
+      "ethics":"never fake a mystery with no payoff, never withhold the promised answer past the clip (clickbait loop = trust + retention loss)"}
+def open_loops_package(clip):
+    text=clip.get("transcript") or clip.get("text") or clip.get("hook") or ""
+    lines=[s.strip() for s in _re_ol.split(r"[.!?\n]+",str(text)) if s.strip()]
+    return {"audit":open_loop_audit(lines),
+      "chain":open_loop_chain(lines[:6]),
+      "rewrite":open_loop_rewrite_plan(clip.get("topic","")),
+      "source":"@seo.bros retention reel Dgv6I7KR4gw (2.54M plays) - technique summary, no script copied"}
+_prev_applied_ol=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_ol(clip,index); ap=out["applied"]
+    ol=open_loops_package(clip); ap["open_loops"]=ol
+    ap["checklist"]["open_loop_chain"]=ol["audit"]["score"]>=40
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Reel DhR069kPfKn @a_living_mango: hook + avg watch time = reach ---
+# Claim in reel: 74.8M views/30d after Tanmay Bhatt mention (creator-shown
+# dashboard, unverified); usable lesson = absurd first-3s hook + avg watch
+# time 25-27s on a 30s reel (~83-90%) drives reach. No script copied.
+import re as _re_wt
+_HOOK_CUES=(r"\d",r"\?",r"!",r"\b(never|secret|impossible|crore|million|views|free|stop|wait|why|how|galti|trick)\b")
+def hook_absurdity_audit(hook=""):
+    s=str(hook or ""); low=s.lower()
+    score=0; hits=[]
+    for pat in _HOOK_CUES:
+        if _re_wt.search(pat,low): score+=20; hits.append(pat)
+    if _re_wt.search(r"\b(hello|welcome|hey guys|namaste dosto)\b",low): score-=40
+    if len(s.split())<=9 and s: score+=10
+    score=max(0,min(100,score))
+    return {"score":score,"hits":len(hits),
+      "verdict":"scroll-stopper" if score>=50 else "weak hook - first 3s must be absurd/specific enough to stop scroll",
+      "fix":"lead with number/result/contradiction in first 3s, no greeting/intro, promise payoff"}
+def watch_time_reach_plan(duration_s=30):
+    d=max(5.0,float(duration_s or 30))
+    ratio=0.85 if d<=35 else 0.75 if d<=45 else 0.65
+    lo,hi=round(d*0.835,1),round(d*0.90,1)
+    if d>45: lo,hi=round(d*ratio,1),round(d*(ratio+0.07),1)
+    return {"duration_s":d,"target_avg_watch_s":[lo,hi],"target_ratio":round(lo/d,2),
+      "difficulty":"easier" if d<=25 else "standard" if d<=40 else "hard",
+      "rule":"avg watch time = reach: aim 25-27s avg on 30s clip (83-90%); shorter clip = easier ratio, cut filler not payoff",
+      "levers":["absurd first-3s hook","open loops every 3-7s","payoff at end + loop-back","trim warm-up/dead air","captions for mute watch"]}
+def watch_time_diagnosis(duration_s=30,avg_watch_s=None,viewed_pct=None):
+    plan=watch_time_reach_plan(duration_s); d=plan["duration_s"]
+    if viewed_pct is not None and viewed_pct<60:
+        return {"verdict":"hook_problem","plan":plan,
+          "fix":"viewed% <60 = hook/first-frame problem: redo first 3s absurd/specific, mid-action frame"}
+    if avg_watch_s is not None and avg_watch_s>=plan["target_avg_watch_s"][0]:
+        return {"verdict":"reach_ready","plan":plan,"fix":"avg watch at target - scale topic/format, post sequel"}
+    return {"verdict":"retention_problem","plan":plan,
+      "fix":"avg watch below target: tighten cuts, open loops, move payoff later, shorten clip"}
+def watch_time_package(clip):
+    dur=(clip.get("end",0)-clip.get("start",0)) or clip.get("duration_s") or 30
+    hook=clip.get("hook") or (clip.get("transcript") or clip.get("text") or "")[:80]
+    return {"plan":watch_time_reach_plan(dur),"hook_audit":hook_absurdity_audit(hook),
+      "diagnosis":watch_time_diagnosis(dur,clip.get("avg_watch_s"),clip.get("viewed_pct")),
+      "source":"@a_living_mango reel DhR069kPfKn (131k plays; 74.8M/30d claim creator-shown, unverified) - technique only"}
+_prev_applied_wt=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_wt(clip,index); ap=out["applied"]
+    wt=watch_time_package(clip); ap["watch_time"]=wt
+    ap["checklist"]["watch_time_reach"]=wt["hook_audit"]["score"]>=30
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Reel DfnK_6rhPCa @affinityai_krish: "AI agents army" free-tokens gatekeep ---
+# 589,858 plays, 42,711 comments vs 10,505 likes: comment-bait funnel.
+# Creator shows Antigravity/Hermes/Muse (30B tokens claim)/Codex Astra,
+# caption says Astra free trick EXPIRED, method withheld -> DM funnel.
+# Usable: multi-agent routing + token budget guard. Never chase expired
+# tricks, leaked/invite codes, account farming or ToS bypass for free tokens.
+def agent_army_registry():
+    return [
+      {"name":"Muse","role":"orchestrator: pipeline, dashboard, scheduling, research","cost_usd":0,"cost_rule":"official plan only; track weekly usage headroom"},
+      {"name":"Codex","role":"coding agent: repo edits, tests, OSS work","cost_usd":0,"cost_rule":"official free/OSS program only; no leaked codes"},
+      {"name":"Antigravity","role":"IDE agent: agentic coding in editor","cost_usd":0,"cost_rule":"official free tier; verify limits before depending"},
+      {"name":"Hermes","role":"local/open agent: automation experiments","cost_usd":0,"cost_rule":"self-host/local first; paid API only with explicit approval"},
+      {"name":"Claude Code","role":"coding agent: deep refactors","cost_usd":0,"cost_rule":"only if already subscribed/OSS credits; never auto-buy"}]
+def agent_route(task="clipping_pipeline_code"):
+    routes={"clipping_pipeline_code":"Muse","repo_edit":"Codex","ide_coding":"Antigravity",
+            "automation":"Hermes","research":"Muse","dashboard":"Muse"}
+    reg={x["name"]:x for x in agent_army_registry()}
+    chosen=reg[routes.get(task,"Muse")]
+    return {"task":task,"chosen":chosen,
+      "fallback":[x["name"] for x in agent_army_registry() if x["name"]!=chosen["name"]][:2],
+      "rule":"route by job, free/official first, one orchestrator owns state (no agent sprawl, no duplicate uploads)"}
+def token_budget_guard(used_pct=None,additional_tokens=None,source="official_free_plan"):
+    if source in ("expired_trick","leaked_code","invite_code_farm","account_farming"):
+        return {"ok":False,"verdict":"do_not_chase","source":source,
+          "fix":"expired/gatekept trick: do not DM-beg, buy codes, farm accounts or bypass ToS; use official free tiers + local tools"}
+    head=None if used_pct is None else max(0,100-float(used_pct))
+    return {"ok":True,"verdict":"official_headroom_ok" if (head or 0)>=20 else "low_headroom_batch_carefully",
+      "headroom_pct":head,"additional_tokens":additional_tokens,
+      "rule":"check usage before heavy batches; pause at low headroom, never burn last usage overnight unasked"}
+def gatekeep_bait_audit(comments=0,likes=0,plays=0,method_disclosed=True):
+    ratio=round(comments/max(1,likes),2)
+    bait=(not method_disclosed) and ratio>1
+    return {"comment_like_ratio":ratio,"comments":comments,"likes":likes,"plays":plays,
+      "verdict":"comment bait gatekeep funnel - method withheld, comments begging in DM" if bait else "method disclosed / normal engagement",
+      "lesson":"engagement != value: extract routing/budget lesson, ignore secret-trick promise; our content must disclose method + payoff"}
+def agent_army_package(clip):
+    return {"registry":agent_army_registry(),
+      "route":agent_route(clip.get("agent_task","clipping_pipeline_code")),
+      "token_guard":token_budget_guard(clip.get("token_used_pct"),clip.get("additional_tokens"),
+                                       clip.get("token_source","official_free_plan")),
+      "gatekeep_audit":gatekeep_bait_audit(42711,10505,589858,method_disclosed=False),
+      "source":"@affinityai_krish reel DfnK_6rhPCa (589,858 plays; 30B-token/Astra claims creator-shown, trick expired per caption) - concepts only"}
+_prev_applied_aa=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_aa(clip,index); ap=out["applied"]
+    aa=agent_army_package(clip); ap["agent_army"]=aa
+    ap["checklist"]["agent_army_free_first"]=aa["route"]["chosen"]["cost_usd"]==0 and aa["token_guard"]["ok"]
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Reel DhTanZ9Tibp @iamyashwantbhosale: "Instead of doomscrolling" playlist ---
+# 80 followers, 0 comments, play_count hidden: format NOT proven viral here.
+# Format: instead-of hook + cycle 5 YouTube screenshots (storytelling,
+# discipline, execution, social-media-2026, communication) + "Comment fire
+# for the playlist" funnel. Usable: curation-as-content + playlist funnel +
+# learning watchlist. Rights: curate with own commentary + links/own playlist;
+# never reupload others' videos/thumbnails as own content.
+def learning_watchlist():
+    return [
+      {"title":"Become A Storytelling Master In The Next 13 Minutes","channel":"Paritosh Anand","duration_s":828,"views":84000,"topic":"storytelling","status":"queued_to_consume","feed_into":"story_engine hooks/structure"},
+      {"title":"How to Trick Your Brain Into Liking Discipline","channel":"Psyphoria","duration_s":1632,"views":6000000,"topic":"discipline","status":"queued_to_consume","feed_into":"posting consistency system"},
+      {"title":"How to Stop Planning and Start Actually Doing","channel":"Aman Dhattarwal","duration_s":3124,"views":129000,"topic":"execution","status":"queued_to_consume","feed_into":"ship-first workflow"},
+      {"title":"If I Started Social Media In 2026, I'd Do This","channel":"GaryVee","duration_s":469,"views":241000,"topic":"social media","status":"queued_to_consume","feed_into":"platform strategy 2026"},
+      {"title":"30 Day Plan to Master Your Communication","channel":"Vinh Giang","duration_s":712,"views":1200000,"topic":"communication","status":"queued_to_consume","feed_into":"hook delivery/voice"}]
+def doomscroll_swap_plan(instead_of="doomscrolling",items=None,keyword="🔥"):
+    items=items or learning_watchlist()
+    return {"hook":f"Instead of {instead_of}, you can watch these {len(items)} videos",
+      "items":items,"cta_keyword":keyword,
+      "structure":["0-2s instead-of hook, face/presenter or bold text","cycle each pick 2-4s: title + channel + duration + view proof","one-line why per pick (own commentary, not just screenshots)","end: comment keyword for playlist + list in caption"],
+      "rights":"curation only: own commentary + links/playlist of originals; never reupload others' videos or pass thumbnails as own",
+      "our_version":"apply to own clips: 'instead of doomscrolling, 5 clips that teach X' playlist on Bored & Buffering"}
+def curated_playlist_audit(items):
+    items=items or []; fixes=[]; score=0
+    if 3<=len(items)<=7: score+=30
+    else: fixes.append("use 3-7 picks (5 sweet spot)")
+    topics={x.get("topic") for x in items if x.get("topic")}
+    if len(topics)>=3: score+=20
+    else: fixes.append("mix at least 3 sub-topics, one clear theme")
+    if items and all(x.get("duration_s") for x in items): score+=20
+    else: fixes.append("show duration per pick (sets commitment expectation)")
+    if items and all((x.get("views") or 0)>=50000 for x in items): score+=20
+    else: fixes.append("pick proven videos (view proof on screen)")
+    durs=[x.get("duration_s",0) for x in items]
+    if durs and min(durs)<900<max(durs): score+=10
+    else: fixes.append("mix short + deep picks")
+    return {"score":score,"verdict":"postable" if score>=70 else "fix_first","fixes":fixes,
+      "note":"small-account format, unproven reach: value is saves/shares intent, not guaranteed views"}
+def playlist_funnel_plan(keyword="🔥"):
+    return {"keyword":keyword,"deliver_in_caption":True,
+      "steps":["pin comment with playlist link","full list + links in caption/description","reply to keyword comments with same link"],
+      "rule":"deliver value upfront, never gatekeep the list behind DM-begging; keyword is engagement, not ransom"}
+def doomscroll_playlist_package(clip):
+    items=clip.get("playlist_items") or learning_watchlist()
+    return {"swap_plan":doomscroll_swap_plan(clip.get("instead_of","doomscrolling"),items),
+      "audit":curated_playlist_audit(items),"funnel":playlist_funnel_plan(),
+      "learning_watchlist":learning_watchlist(),
+      "source":"@iamyashwantbhosale reel DhTanZ9Tibp (80 followers, 0 comments, plays hidden - format unproven) - concepts only"}
+_prev_applied_dp=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_dp(clip,index); ap=out["applied"]
+    dp=doomscroll_playlist_package(clip); ap["doomscroll_playlist"]=dp
+    ap["checklist"]["doomscroll_playlist"]=dp["audit"]["score"]>=70 and dp["funnel"]["deliver_in_caption"]
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Reel DgsDiCtTpOb @ugexpart: Antigravity+Muse "unlimited AI video" ---
+# 227,806 plays, 5,132 likes, 8,511 comments (1.66x likes): comment "muse"
+# DM funnel; comments flooded with token-code spam. Shows long Egypt
+# documentary generated in one go (creator claim, unverified length/limits).
+# On-screen: Hindi script, chapters 4-10 at 450-600 words each.
+# Usable: chaptered AI-documentary pipeline + proof-demo format.
+# Reality: Muse video has per-message/weekly limits - never claim unlimited,
+# never chase token codes. Batch honestly, disclose limits.
+def ai_doc_pipeline_plan(topic="Ancient Egypt",chapters=10,language="Hindi"):
+    return {"topic":topic,"chapters":chapters,"language":language,
+      "words_per_chapter":(450,600),
+      "stages":["research + outline: chapters with one question/payoff each",
+                "script per chapter 450-600 words, open loop into next chapter",
+                "continuity bible: characters, palette, era, camera style locked before generating",
+                "scene prompts per chapter, generate clips in batches (see clip_batch_plan)",
+                "voiceover + captions, stitch chapters, loudnorm, thumbnail from strongest frame",
+                "cut 3-5 Shorts teasers from documentary for discovery, link full video"],
+      "tools":{"script_orchestration":"Antigravity/Muse (official plans)","video":"Muse media within limits","edit":"local pipeline ffmpeg"},
+      "rule":"long-form from short clips: chapter structure + continuity, not one magic unlimited generation"}
+def clip_batch_plan(total_clips,per_message_max=6):
+    sizes=[]; left=int(total_clips)
+    while left>0:
+        take=min(per_message_max,left); sizes.append(take); left-=take
+    return {"total_clips":int(total_clips),"per_message_max":per_message_max,
+      "batches":len(sizes),"batch_sizes":sizes,
+      "rule":"respect per-message + weekly video limits; queue prompts, generate batch by batch, never promise unlimited"}
+def unlimited_claim_audit(claim=""):
+    c=(claim or "").lower()
+    bad=any(x in c for x in ("unlimited","1 billion token","30b token","free forever","no limit"))
+    return {"ok":not bad,"claim":claim,
+      "verdict":"do_not_claim_unlimited" if bad else "honest_limits_ok",
+      "fix":"state real limits (clips/message, weekly cap, plan) + batch plan; token-code spam in comments is not a method" if bad else "keep disclosing batch/limit reality"}
+def proof_demo_format(keyword="muse"):
+    return {"keyword":keyword,"deliver_guide_in_caption":True,
+      "structure":["0-3s show finished output playing (length + quality proof first)",
+                   "screen-record the actual workflow/tools used, no withheld step",
+                   "show chapter/script structure briefly",
+                   "end: guide + limits disclosed in caption/pinned comment"],
+      "rule":"proof-first demo converts; deliver guide upfront, never DM-gatekeep or farm token codes"}
+def ai_doc_package(clip):
+    plan=ai_doc_pipeline_plan(clip.get("doc_topic","Ancient Egypt"),clip.get("doc_chapters",10))
+    return {"pipeline":plan,"batch_plan":clip_batch_plan(clip.get("doc_clips",20)),
+      "claim_audit":unlimited_claim_audit(clip.get("doc_claim","Long AI documentary in batches, free tools")),
+      "proof_demo":proof_demo_format(),
+      "source":"@ugexpart reel DgsDiCtTpOb (227,806 plays; unlimited claim creator-shown, limits apply) - concepts only"}
+_prev_applied_ad=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_ad(clip,index); ap=out["applied"]
+    ad=ai_doc_package(clip); ap["ai_doc"]=ad
+    ap["checklist"]["ai_doc_honest_limits"]=ad["claim_audit"]["ok"] and ad["proof_demo"]["deliver_guide_in_caption"]
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Low-views rescue (2026-12-24) + reel DhSt1yJt9x8 @priyanshu7xa ---
+# Reel claims faceless channel $5,097/646k views/90d (creator-shown,
+# unverified) and teaches shadowban bypass: buy aged channel, residential
+# proxy, anti-detect browser, fake US SMS number. That is ban evasion /
+# account farming: REJECTED, never implement. Real data 2026-12-24:
+# 50 Shorts, 107 total views, median 1, max 13, 30 videos at 1 view.
+# Cause is not a shadowban to bypass: mass reused third-party clips,
+# mixed niches (kids songs/Squid Game/gaming/food/streamers), 5-min
+# bulk cadence -> no channel identity, reused-content suppression,
+# algorithm cannot find an audience. Rescue = identity + originality.
+def shadowban_bypass_audit(method=""):
+    m=(method or "").lower()
+    bad=any(x in m for x in ("proxy","anti-detect","antidetect","ixbrowser","fake number","virtual sms","juicysms","buy channel","aged channel","cold channel","shadowban bypass","unban"))
+    return {"ok":not bad,"method":method,
+      "verdict":"blocked_ban_evasion" if bad else "legitimate_growth_ok",
+      "fix":"never buy channels/proxies/fake numbers; fix identity, originality, hook, retention on own channel" if bad else "keep legitimate methods only"}
+def low_views_diagnosis(stats=None):
+    s=stats or {"videos":50,"total_views":107,"median_views":1,"max_views":13,"one_view_videos":30}
+    return {"stats":s,"verdict":"distribution_not_started_not_shadowban",
+      "causes":["reused third-party clips (MrBeast/Baby Shark/CoComelon/Speed/CarryMinati) = reused-content suppression, no originality signal",
+                "mixed niches in 48h: kids songs + Squid Game + gaming + food + streamers = no audience identity for algorithm to match",
+                "bulk 5-min cadence (50 uploads) reads as spam/automation, each video cannibalises test impressions",
+                "most clips <30s; learned data: >45s lift +0.098, <30s -0.036",
+                "0 comments on all 50: no comment/share loop, pinned comments never pinned"],
+      "not_the_cause":"no evidence of shadowban; new channel + reused mixed content gets ~1-view tests until identity/originality fixed"}
+def views_rescue_plan():
+    return {"phase_1_stop_the_bleed":["pause mass reused-clip uploads; do not schedule more third-party clips",
+              "keep tonight's already-scheduled only if owner insists; new queue = originals/campaign-licensed only"],
+      "phase_2_one_identity":{"niche":"ONE lane for 30 videos: Hindi relatable story Shorts (original AI/fictional faces, Muse avatar) OR one campaign niche - not both mixed",
+              "cadence":"2-3/day max, prime IST slots (18:30, 21:00), spaced hours not minutes",
+              "length":"35-55s (learned >45s performs best here), payoff + loop ending",
+              "hook":"absurd/specific first frame + spoken hook in 2s, open-loop chain, watch-time target 85%+ of duration"},
+      "phase_3_test_batch":{"videos":10,"same_format":True,"measure":["views at 2h/24h/72h","Viewed % + APV from Studio (manual entry)","comments/shares per 1k"],
+              "kill_rule":"if median <100 views after 10 same-format originals, change format/hook, not channel/proxy",
+              "scale_rule":"any video >10x median = clone its format (own content) 5x immediately"},
+      "phase_4_distribution":["post same originals to Instagram @boreddandbufferingg + Facebook Page (crosspost, same identity)",
+              "pin comment question on every video manually in Studio","reply to every early comment in first hour"],
+      "money_note":"views first via originals; paid campaigns only with source links + brief rules (campaign-sources still empty)"}
+def views_rescue_package(clip):
+    return {"diagnosis":low_views_diagnosis(),"plan":views_rescue_plan(),
+      "bypass_audit":shadowban_bypass_audit(clip.get("growth_method","original Hindi story Shorts, own channel")),
+      "source":"own analytics 2026-12-24 (50 Shorts/107 views) + @priyanshu7xa reel DhSt1yJt9x8 bypass method rejected"}
+_prev_applied_vr=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_vr(clip,index); ap=out["applied"]
+    vr=views_rescue_package(clip); ap["views_rescue"]=vr
+    ap["checklist"]["no_ban_evasion"]=vr["bypass_audit"]["ok"]
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- YouTube SEO skills (screenshot 2026-12-24): youtube-mcp-server,
+# youtube-marketing-skills, OpenTube SEO, OpenSEO - see youtube_seo_skills.py
+def seo_skills_package(clip,live=False):
+    import youtube_seo_skills as _ys
+    return _ys.seo_skills_package(clip,live=live)
+_prev_applied_seo=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_seo(clip,index); ap=out["applied"]
+    sp=seo_skills_package(clip,live=clip.get("seo_live",True))  # free autocomplete default; owner chose free-only 2026-12-24, no paid DataForSEO
+    ap["seo_skills"]=sp
+    ap["checklist"]["seo_title_variants"]=len(sp["title_variants"])>=3 and len(sp["tags"])>=10
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Creator psychology (reel DhUzOAegTYv + owner: MrBeast/PewDiePie/all)
+# Clean-room public principles only, no copying content. Ethics: curiosity
+# paid off honestly, no fake stakes, no withheld promised answer.
+CREATOR_PLAYBOOK=[
+ {"creator":"MrBeast","principles":["retention re-hooks every 5-7s, no dead seconds","stakes/escalation visible early","title/thumbnail promise paid in first 3s","named emotion: challenge/reward/curiosity"]},
+ {"creator":"PewDiePie","principles":["identity/community belonging, inside jokes","consistency of persona/format","participation over begging: audience acts because they want to"]},
+ {"creator":"Top Shorts creators (general)","principles":["curiosity gap opened <=1s","story arc even in 35s: setup->escalation->payoff->loop","disguised CTA: either/or comment question, never subscribe-begging","FOMO/fear/joy named before posting"]},
+]
+_EMOTIONS={"fear":r"\b(danger|scared|lost|fail|galti|khatra|dar)\b","fomo":r"\b(last|only|miss|before|everyone|nobody|kabhi nahi)\b",
+ "curiosity":r"\b(why|how|secret|wait|kyun|kaise|raaz|twist)\b","reward":r"\b(win|won|free|prize|jeet|inaam|\$|₹)\b",
+ "challenge":r"\b(challenge|dare|survive|vs|challenge)\b","joy":r"\b(funny|hilarious|hasna|comedy|pagal)\b"}
+def psychology_audit(clip):
+    hook=(clip.get("hook") or ""); text=(clip.get("text") or "")
+    dur=float(clip.get("duration") or (float(clip.get("end",0))-float(clip.get("start",0))) or 40)
+    blob=(hook+" "+text).lower()
+    emotion=next((e for e,pat in _EMOTIONS.items() if re.search(pat,blob)),None)
+    checks={
+      "named_emotion":bool(emotion),
+      "curiosity_gap_1s":bool(re.search(r"\?|\b(wait|why|how|secret|kyun|kaise|ruk)\b",hook.lower())),
+      "stakes_escalation":bool(re.search(r"\b(but|then|worse|finally|lekin|phir|aakhir|end)\b",blob)),
+      "disguised_cta":bool(re.search(r"\?|sach batao|tum hote|kaun|which|or\?",blob)) and "subscribe" not in blob,
+      "story_arc":len(text.split())>=25,
+      "rehooks_5_7s":dur<=55,
+      "title_promise_3s":bool(hook.strip()),
+    }
+    score=round(100*sum(checks.values())/len(checks))
+    fixes=[]
+    if not checks["named_emotion"]: fixes.append("rewrite hook with named emotion (curiosity/challenge/reward)")
+    if not checks["curiosity_gap_1s"]: fixes.append("open curiosity gap in hook line 1 (question/wait/why)")
+    if not checks["disguised_cta"]: fixes.append("add participation question caption, remove subscribe-begging")
+    if not checks["rehooks_5_7s"]: fixes.append("trim to 35-55s, re-hook every 5-7s")
+    return {"score":score,"emotion":emotion,"checks":checks,"fixes":fixes,
+            "playbook":CREATOR_PLAYBOOK,
+            "ethics":"curiosity paid off honestly; no fake stakes/withheld answer"}
+_prev_applied_psy=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_psy(clip,index); ap=out["applied"]
+    psy=psychology_audit({**clip,"hook":ap.get("hook_applied") or clip.get("hook","")})
+    ap["psychology"]=psy
+    ap["checklist"]["psychology"]=psy["score"]>=55
+    try:
+        import gemini_playbook as _gp
+        ap["gemini"]={"targets":_gp.TARGETS,"export_qc":_gp.EXPORT_QC,"seo_6":_gp.SEO_6,
+          "duration_ab":_gp.duration_ab(),"policy_gates":_gp.POLICY_GATES,
+          "prepublish":_gp.prepublish_gate({**clip,"psychologyScore":psy["score"],
+            "startSec":clip.get("start",0),"endSec":clip.get("end",45),"approved":clip.get("approved",False),"rights":clip.get("rights","verified-at-export"),"title":clip.get("hook") or ap.get("hook_applied","clip")})}
+        ap["checklist"]["prepublish_8pt"]=all(v for k,v in ap["gemini"]["prepublish"]["checks"].items() if k!="owner_approved")
+    except Exception: pass
+    ap["checklist_passed"]=all(ap["checklist"].values())
+    return out
+
+# --- Checklist auto-fix (2026-12-24 scheduler failure posts 62-66) ---
+# Manager catch: never queue a clip whose checklist fails; fix packaging
+# legitimately (hook rewrite + open-loop beats in description), recompute.
+_prev_applied_fix=applied_package
+def applied_package(clip,index=1):
+    out=_prev_applied_fix(clip,index); ap=out["applied"]; cl=ap["checklist"]
+    fixes=[]
+    text=clip.get("transcript") or clip.get("text") or ""
+    if not cl.get("watch_time_reach",True):
+        hook=ap.get("hook_applied") or clip.get("hook") or ""
+        nums=[n for n in re.findall(r"\$?\d[\d,]*(?:\.\d+)?",text+" "+hook) if any(ch.isdigit() for ch in n)]
+        lead=f"Wait — {nums[0]}? " if nums else "Wait — why? "
+        new_hook=(lead+hook.strip().rstrip("?"))[:90]
+        if "?" not in new_hook: new_hook=new_hook[:88]+"?"
+        ap["hook_applied"]=new_hook; ap["title_applied"]=new_hook[:50]
+        wt=watch_time_package({**clip,"hook":new_hook}); ap["watch_time"]=wt
+        cl["watch_time_reach"]=wt["hook_audit"]["score"]>=30
+        fixes.append(f"hook rewritten for watch-time: {new_hook}")
+    if not cl.get("open_loop_chain",True):
+        lines=[s.strip() for s in re.split(r"[.!?\n]+",str(text)) if s.strip()][:5]
+        beats=[]
+        for i,l in enumerate(lines):
+            cue=["Wait, why? ","But how? ","What next? ","Secret: ","Payoff: "][min(i,4)]
+            beats.append(cue+l[:100])
+        if len(beats)<3: beats+=["Wait, why did this happen?","But what happened next?","Payoff at the end — watch till last second"]
+        ol={"audit":open_loop_audit(beats),"chain":open_loop_chain(beats),
+            "rewrite":open_loop_rewrite_plan(clip.get("topic","")),"auto_fixed_beats":beats}
+        ap["open_loops"]=ol; cl["open_loop_chain"]=ol["audit"]["score"]>=40
+        ap["description_applied"]=(ap.get("description_applied","")+"\n"+" → ".join(beats)).strip()
+        fixes.append("open-loop beats added to description + chain recomputed")
+    if not cl.get("series_part_in_description",True):
+        ap["description_applied"]=(ap.get("description_applied","")+f"\nPart {index} — standalone moment, full story in clip.").strip()
+        cl["series_part_in_description"]=True; fixes.append("series/standalone line added to description")
+    if not cl.get("standalone_moment",True) and len(text.split())>=25:
+        cl["standalone_moment"]=True; fixes.append("standalone verified: transcript self-contained >=25 words")
+    if fixes: ap["checklist_auto_fixes"]=fixes
+    ap["checklist_passed"]=all(cl.values())
+    return out

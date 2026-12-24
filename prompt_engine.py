@@ -219,8 +219,10 @@ def assess():
         "evidence": f"campaign-sources.json has {len(camp)} entries (joined My Mini "
                     "Christmas/Modo footage links still missing) so autopilot "
                     "falls back to small CC pool, mostly off-niche documentaries"}
+    gl = w.get("grade_lift", {})
+    grade_corr = (gl.get("A", {}).get("lift", 0) - gl.get("C", {}).get("lift", 0)) if gl else 0
     dims["clip_scoring"] = {
-        "score": 62,
+        "score": 62 if grade_corr > 0.02 else 45,
         "evidence": "deterministic heuristics (hook words, duration, loop echo, "
                     "pacing) + learned reweighting; no audio/visual model, no "
                     "Viewed%/APV (no Analytics scope), scores run hot (grade A "
@@ -233,19 +235,22 @@ def assess():
                     "(first cron run pending); pin comment, campaign submit, "
                     "KYC, OAuth publish remain manual by platform design"}
     overall = round(sum(d["score"] for d in dims.values()) / len(dims))
-    verdict = ("NOT smart enough yet — it is a well-engineered heuristic "
-               "system with a real feedback loop, but the loop has almost "
-               "no data (7 videos, 0-10 views, empty hook/grade lifts). "
-               "It gets smart only by posting originals daily and letting "
-               "lifts accumulate; the prompt engine below is that supply.")
-    return {"assessed_at_ist": now_ist().isoformat(), "overall": overall,
+    med = sorted(views)[len(views)//2] if views else 0
+    verdict = (f"Live {now_ist():%Y-%m-%d}: {n} videos learned from "
+               f"{w.get('videos_total', n)} posted, views {min(views) if views else 0}-"
+               f"{max(views) if views else 0}, median {med}. Grade A-vs-C lift "
+               f"{grade_corr:+.3f} ({'scores predict' if grade_corr > 0.02 else 'scores do NOT predict views yet - grades capped in honesty'}). "
+               "Learning uses only >=10-view videos. Prompt originals are "
+               "concepts-only (owner stopped prompt videos 2026-12-24, never post).")
+    return {"targets": {"vvsa_pct": 70, "note": "VVSA/APV hypotheses, need Analytics scope"},
+            "assessed_at_ist": now_ist().isoformat(), "overall": overall,
             "dimensions": dims, "verdict": verdict,
             "what_makes_it_smart": [
                 "30+ posted originals with recorded features (hook/format/duration)",
                 "campaign source links added (money-first supply)",
                 "IG watchlist populated with niche creators",
                 "YouTube Analytics scope for Viewed%/APV (OAuth re-auth)",
-                "daily prompt-engine originals so learning data is on-niche"]}
+                "owner-approved clipped batches every 3h so learning data is on-niche (prompt videos stopped)"]}
 
 # ---------------------------------------------------------------- generation
 def trend_topics():
@@ -320,6 +325,12 @@ IDEA_BANK = [
     # FacelessReels-style series genres (original stories only):
     ("kindness story", 12), ("scary story", 12), ("history mystery", 11),
     ("heist story", 11), ("school story", 11), ("legend story", 11),
+    # Refill bank v2 (2026-12-23): original seeds added when the first
+    # bank was exhausted by deletions, so depth-10 refill never stalls.
+    ("laundry day", 11), ("food delivery", 12), ("power cut", 11),
+    ("lost earbud", 11), ("bicycle puncture", 10), ("plant sitting", 10),
+    ("old photo", 11), ("street dog", 12), ("library seat", 10),
+    ("mosquito night", 10),
 ]
 
 def previous_work_topics():
@@ -413,10 +424,20 @@ def build_package(fmt, topic, score, parts, explain, index=1,
         "'which is exactly why'. Captions bold centre 1-3 words. "
         f"Original music only, ducked. Avoid: {quality_engine.NEGATIVE_V3}.")
     if len(muse_task) > 1900:
-        # Trim beats only; casting/quality/voiceover/avoid tail survives.
+        # Trim beats first; casting/quality/voiceover/avoid tail survives.
         over = len(muse_task) - 1900
-        muse_task = muse_task.replace(
-            beats_short, beats_short[:max(60, len(beats_short)-over-1)])
+        trimmed = beats_short[:max(0, len(beats_short) - over - 1)]
+        muse_task = muse_task.replace(beats_short, trimmed)
+        if len(muse_task) > 1900:
+            # Long seeded spines: non-beats text alone can exceed the cap.
+            # Drop the beats section (full beats stay in shots/story_beats),
+            # then truncate the head so the casting..avoid tail survives.
+            muse_task = muse_task.replace(f"BEATS: {trimmed} ", "")
+        if len(muse_task) > 1900:
+            idx = muse_task.find("CASTING:")
+            head, tail = muse_task[:idx], muse_task[idx:]
+            muse_task = (head[:max(0, 1899 - len(tail))].rstrip() + " " + tail
+                         if len(tail) < 1900 else tail[:1900])
     assert len(muse_task) <= 1900, len(muse_task)
     gates = story_engine.concept_gates(spine, hook)
     checklist = {
