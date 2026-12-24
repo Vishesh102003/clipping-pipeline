@@ -115,12 +115,15 @@ def yt_cc_candidates(svc, cfg, topics, seen):
     published_after = (datetime.now(timezone.utc)
                        - timedelta(days=cfg["cc_max_age_days"])).strftime("%Y-%m-%dT%H:%M:%SZ")
     ids = {}
-    for q in queries[:5]:  # search.list = 100 quota units each; cap it
+    # search.list = 100 quota units each; cap calls, not results per call
+    for q in queries[:cfg.get("cc_max_queries", 5)]:
         try:
             resp = svc.search().list(part="snippet", q=q, type="video",
-                                     regionCode="IN", relevanceLanguage="en",
+                                     regionCode="IN",
+                                     relevanceLanguage="hi" if "hindi" in q.lower() else "en",
                                      videoLicense="creativeCommon",
-                                     order="viewCount", maxResults=15,
+                                     order="viewCount",
+                                     maxResults=cfg.get("cc_max_results", 15),
                                      publishedAfter=published_after).execute()
         except Exception as e:
             print(f"CC search failed {q!r}: {e}"); continue
@@ -131,9 +134,13 @@ def yt_cc_candidates(svc, cfg, topics, seen):
     weights = load_json(ROOT / "learned-weights.json", {})
     kw_boost = weights.get("keyword_boost", {})
     out = []
-    resp = svc.videos().list(part="snippet,statistics,contentDetails,status",
-                             id=",".join(list(ids)[:50])).execute()
-    for it in resp.get("items", []):
+    items = []
+    id_list = list(ids)
+    for i in range(0, len(id_list), 50):  # videos.list: 50 ids/call, 1u each
+        resp = svc.videos().list(part="snippet,statistics,contentDetails,status",
+                                 id=",".join(id_list[i:i + 50])).execute()
+        items.extend(resp.get("items", []))
+    for it in items:
         if it.get("status", {}).get("license") != "creativeCommon":
             continue  # search filter is not proof; status is
         if it["id"] in seen: continue

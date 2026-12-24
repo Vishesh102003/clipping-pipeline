@@ -9,10 +9,17 @@ proxy, no paid volume). Nothing auto-approved, nothing auto-posted:
 owner bulk-approves + bulk-exports in dashboard, then posting queue
 runs 5-minute sequence via existing 1-min scheduler.
 
+Backfill: discovery returns a ranked POOL (not just top 5); cmd_batch
+walks the pool until 5 sources are successfully clipped, the pool is
+exhausted, or MAX_CLIP_ATTEMPTS is hit. Clip failures are recorded with
+reasons and replaced by the next ranked candidate, so one bad download
+no longer shrinks the batch below 5.
+
 Quota math (YouTube Data API, 10,000 units/day default):
-  per run: trending videos.list 1u x2 regions + CC search.list 100u x2
-  rotating queries + videos.list details 1u = ~203u/run
-  8 runs/day = ~1,624u/day discovery. Learning (daily) ~1u.
+  per run: trending videos.list 1u x2 regions + CC search.list 100u x5
+  (4 rotating queries + 1 trend-topic query, maxResults=25 each)
+  + videos.list details <=3u (<=125 ids, 50/call) = ~505u/run
+  8 runs/day = ~4,040u/day discovery (< 10,000, headroom left).
   Uploads (videos.insert 1,600u each) are owner-approved only and
   bounded by upload-history limit; scheduler already gates them.
 CPU: top 3 clips/source x 5 sources = max 15 pending clips/batch.
@@ -25,12 +32,20 @@ ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "work"
 IST = timezone(timedelta(hours=5, minutes=30))
 BATCH_LEDGER = ROOT / "viral-batch-ledger.json"
-TOP_N, CLIPS_PER_SOURCE, SEARCH_QUERIES_PER_RUN = 5, 3, 2
+TOP_N, CLIPS_PER_SOURCE, SEARCH_QUERIES_PER_RUN = 5, 3, 4
+POOL_SIZE = 25          # ranked candidates kept for backfill
+MAX_CLIP_ATTEMPTS = 12  # hard cap on clip tries per batch (CPU/time)
+CC_MAX_RESULTS = 25     # per search.list call (quota cost is per call)
 QUERY_POOL = ["hindi podcast interview", "science documentary",
               "history documentary", "business podcast india",
               "true crime documentary", "space documentary",
               "motivational speech hindi", "animal documentary",
-              "comedy podcast india", "mystery documentary"]
+              "comedy podcast india", "mystery documentary",
+              "hindi documentary", "india history documentary",
+              "startup founder podcast india", "cricket podcast hindi",
+              "health podcast hindi", "money finance podcast india",
+              "geography documentary", "wildlife documentary hindi",
+              "technology documentary", "psychology documentary"]
 
 def load_json(p, d):
     try: return json.loads(Path(p).read_text())
@@ -87,8 +102,12 @@ def posting_sequence(n, start=None, gap_min=5):
             for i in range(n)]
 
 def quota_math(runs_per_day=8):
-    per_run = 2 * 1 + SEARCH_QUERIES_PER_RUN * 100 + 1
+    # searches: rotating queries + 1 trend-topic query autopilot appends
+    searches = SEARCH_QUERIES_PER_RUN + 1
+    detail_calls = -(-(searches * CC_MAX_RESULTS) // 50)  # ceil, 50 ids/call
+    per_run = 2 * 1 + searches * 100 + detail_calls
     return {"per_run_units": per_run, "runs_per_day": runs_per_day,
+            "searches_per_run": searches,
             "discovery_units_per_day": per_run * runs_per_day,
             "daily_quota": 10000,
             "note": "uploads 1600u each, owner-approved only, scheduler-gated"}
@@ -109,13 +128,21 @@ def seo_opportunity_map(topics):
         print(f"SEO autocomplete skipped: {e}")
     return cache
 
-def discover_top5():
+def discover_pool(pool_size=POOL_SIZE):
+    """Ranked rights+language-gated candidate pool for backfill.
+
+    Returns (pool, meta): pool is up to pool_size candidates, best first.
+    cmd_batch clips from the head and backfills failures from the tail.
+    """
     import autopilot as ap
     cfg = ap.config()
-    cfg["cc_queries"] = QUERY_POOL
-    # rotate 2 search queries/run by 3h slot -> quota + variety
-    slot = (datetime.now(IST).hour // 3 + datetime.now(IST).day) % (len(QUERY_POOL) // 2)
-    cfg["cc_queries"] = QUERY_POOL[slot * 2: slot * 2 + SEARCH_QUERIES_PER_RUN]
+    # rotate search queries/run by 3h slot -> quota + variety
+    slots = max(1, len(QUERY_POOL) // SEARCH_QUERIES_PER_RUN)
+    slot = (datetime.now(IST).hour // 3 + datetime.now(IST).day) % slots
+    cfg["cc_queries"] = QUERY_POOL[slot * SEARCH_QUERIES_PER_RUN:
+                                   slot * SEARCH_QUERIES_PER_RUN + SEARCH_QUERIES_PER_RUN]
+    cfg["cc_max_results"] = CC_MAX_RESULTS
+    cfg["cc_max_queries"] = SEARCH_QUERIES_PER_RUN + 1  # + trend-topic query
     ledger = load_json(ROOT / "trend-ledger.json", {"seen_video_ids": [], "seen_urls": []})
     batch = load_json(BATCH_LEDGER, {"seen_video_ids": [], "seen_urls": [], "batches": []})
     seen = set(ledger.get("seen_video_ids", [])) | set(ledger.get("seen_urls", [])) \
@@ -136,13 +163,33 @@ def discover_top5():
     try:
         import gemini_playbook as _gp
         for c in ranked: c["search_intent"]=bool(c.get("seo_opportunity",0)>=15)
-        ranked=_gp.feed_search_mix(ranked)+[c for c in ranked if c not in _gp.feed_search_mix(ranked)]
+        mixed = _gp.feed_search_mix(ranked)  # 70/30 mix for the head of 5
+        head_ids = {id(c) for c in mixed}
+        ranked = mixed + [c for c in ranked if id(c) not in head_ids]
     except Exception: pass
-    return ranked[:TOP_N], {"signals": len(yt_sig), "_signal_rows": yt_sig, "_topics_obj": topics, "cc_candidates": len(cc),
+    pool = ranked[:pool_size]
+    return pool, {"signals": len(yt_sig), "_signal_rows": yt_sig, "_topics_obj": topics, "cc_candidates": len(cc),
                              "campaign_candidates": len(camp),
+                             "pool_size": len(pool),
+                             "ranked_total": len(ranked),
                              "queries": cfg["cc_queries"],
                              "topics": [w for w, _ in topics.most_common(8)],
                              "quota": quota_math()}
+
+def discover_top5():
+    """Back-compat wrapper: head of the ranked pool."""
+    pool, meta = discover_pool()
+    return pool[:TOP_N], meta
+
+def link_row(cand):
+    """Manifest link entry: the 5 links + language/rights/score proof."""
+    if not cand.get("language_detected"):
+        language_allowed(cand)  # populates language_detected
+    return {"url": cand.get("url"), "video_id": cand.get("video_id"),
+            "title": (cand.get("title") or "")[:120],
+            "language": cand.get("language_detected"),
+            "rights": cand.get("rights"),
+            "score": cand.get("batch_score")}
 
 def clip_source(cand):
     if not language_allowed(cand):
@@ -190,47 +237,95 @@ def clip_source(cand):
                        "psychologyScore": ((c.get("applied") or {}).get("psychology") or {}).get("score"),
                        "psychologyEmotion": ((c.get("applied") or {}).get("psychology") or {}).get("emotion")} for c in clips]}
 
-def cmd_batch(a):
-    top5, meta = discover_top5()
+def cmd_batch(a, _discover=None, _clip=None):
+    """Clip from the ranked pool until TOP_N sources succeed.
+
+    Failures (download/clip error, 0 clips, gate refusal, exception) are
+    recorded with reasons and backfilled from the pool, up to
+    MAX_CLIP_ATTEMPTS tries. Nothing is approved or posted here.
+    _discover/_clip are injectable for tests.
+    """
+    pool, meta = (_discover or discover_pool)()
+    clip = _clip or clip_source
     batch_id = datetime.now(IST).strftime("%Y%m%d-%H%M")
-    print(f"Batch {batch_id}: {meta}")
-    results = []
-    for cand in top5:
-        print(f"[{cand['batch_score']}] {cand['rights']} {cand['views_per_hour']}/h "
-              f"{cand['title'][:70]} {cand['url']}")
-        if a.discover_only:
-            results.append({"candidate": cand, "clipped": None}); continue
-        res = clip_source(cand)
-        print("  clipped:", res.get("ok"), len(res.get("clips", [])),
-              res.get("error", "")[:200])
-        results.append({"candidate": cand, "clipped": res})
+    print(f"Batch {batch_id}: pool={len(pool)} meta={ {k: v for k, v in meta.items() if not k.startswith('_')} }")
+    results, failures, links = [], [], []
+    attempted = clipped_sources = 0
+    if a.discover_only:
+        for cand in pool[:TOP_N]:
+            print(f"[{cand.get('batch_score')}] {cand.get('language_detected')} "
+                  f"{cand.get('rights')} {cand.get('views_per_hour', 0)}/h "
+                  f"{(cand.get('title') or '')[:70]} {cand.get('url')}")
+            results.append({"candidate": cand, "clipped": None})
+        links = [link_row(c) for c in pool[:TOP_N]]
+    else:
+        for cand in pool:
+            if clipped_sources >= TOP_N or attempted >= MAX_CLIP_ATTEMPTS:
+                break
+            attempted += 1
+            print(f"attempt {attempted}/{MAX_CLIP_ATTEMPTS} "
+                  f"[{cand.get('batch_score')}] {cand.get('language_detected')} "
+                  f"{cand.get('rights')} {(cand.get('title') or '')[:70]} {cand.get('url')}")
+            # hard gates re-checked at clip time (pool is pre-gated)
+            if cand.get("rights") not in ("creative-commons", "campaign", "own"):
+                res = {"ok": False, "error": f"rights gate: {cand.get('rights')} refused"}
+            elif not language_allowed(cand):
+                res = {"ok": False,
+                       "error": f"language gate: {cand.get('language_detected')} not Hindi/English, refused"}
+            else:
+                try:
+                    res = clip(cand)
+                except Exception as e:  # one bad source must not kill batch
+                    res = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            if res.get("ok") and not res.get("clips"):
+                res = {**res, "ok": False, "error": "clipped 0 clips"}
+            print("  clipped:", res.get("ok"), len(res.get("clips", [])),
+                  (res.get("error") or "")[:200])
+            results.append({"candidate": cand, "clipped": res})
+            if res.get("ok"):
+                clipped_sources += 1
+                links.append(link_row(cand))
+            else:
+                failures.append({**link_row(cand),
+                                 "reason": (res.get("error") or "unknown failure")[:500]})
     competitor = competitor_outlier_research(meta.pop("_signal_rows", []), meta.pop("_topics_obj", {}))
+    pending = sum(len(r["clipped"].get("clips", []))
+                  for r in results if r.get("clipped") and r["clipped"].get("ok"))
     manifest = {"batch_id": batch_id, "competitor_research": competitor,
                 "generated_at_ist": datetime.now(IST).isoformat(),
+                "discover_only": bool(a.discover_only),
+                "found": len(pool), "pool_size": len(pool),
+                "attempted": attempted, "clipped": clipped_sources,
+                "clipped_sources": clipped_sources,
+                "pending": pending, "pending_approval_clips": pending,
+                "target_sources": TOP_N,
+                "max_clip_attempts": MAX_CLIP_ATTEMPTS,
+                "links": links, "failures": failures,
                 "meta": meta, "results": results,
-                "pending_approval_clips": sum(len(r["clipped"].get("clips", []))
-                    for r in results if r.get("clipped") and r["clipped"].get("ok")),
                 "rule": "pending owner bulk approve + bulk export; then 5-min posting sequence"}
     manifest["manager"] = manager_health_check(manifest)
     save_json(WORK / f"viral-batch-{batch_id}.json", manifest)
     save_json(WORK / "viral-batch-latest.json", manifest)
     if not a.discover_only:
         batch = load_json(BATCH_LEDGER, {"seen_video_ids": [], "seen_urls": [], "batches": []})
-        for r in results:
+        for r in results:  # only successes are seen; failures retry next run
             if r.get("clipped") and r["clipped"].get("ok"):
                 c = r["candidate"]
                 if c.get("video_id"): batch["seen_video_ids"].append(c["video_id"])
                 batch["seen_urls"].append(c["url"])
         batch["batches"].append({"batch_id": batch_id,
             "at_ist": manifest["generated_at_ist"],
-            "found": len(results),
-            "clipped_sources": sum(1 for r in results if r.get("clipped") and r["clipped"].get("ok")),
-            "pending_clips": manifest["pending_approval_clips"]})
+            "found": len(pool), "attempted": attempted,
+            "clipped_sources": clipped_sources,
+            "failures": len(failures),
+            "pending_clips": pending})
         batch["seen_video_ids"] = sorted(set(batch["seen_video_ids"]))
         batch["seen_urls"] = sorted(set(batch["seen_urls"]))
         save_json(BATCH_LEDGER, batch)
-    print(json.dumps({"batch_id": batch_id, "found": len(results),
-                      "pending_approval_clips": manifest["pending_approval_clips"],
+    print(json.dumps({"batch_id": batch_id, "found": len(pool),
+                      "attempted": attempted, "clipped": clipped_sources,
+                      "pending": pending, "failures": len(failures),
+                      "links": links,
                       "manifest": str(WORK / f"viral-batch-{batch_id}.json")}, indent=1))
     return manifest
 
@@ -239,8 +334,6 @@ def main():
     p.add_argument("--discover-only", action="store_true")
     a = p.parse_args(); cmd_batch(a)
 
-if __name__ == "__main__":
-    main()
 
 # --- AI department (reel DhSvKI9zXuL @vanshh_ai, claims unverified) ---
 # Stages: competitor/outlier research -> hook/script -> clip -> edit
@@ -281,11 +374,22 @@ def manager_health_check(manifest=None, assessment_age_h=None, queue=None):
             if age_min > max_age_min:
                 f.unlink(); fixes.append(f"removed stale {name} ({age_min:.0f}m old)")
     if manifest:
-        found = len(manifest.get("results", []))
-        clipped = sum(1 for r in manifest["results"] if r.get("clipped") and r["clipped"].get("ok"))
-        if found == 0: warnings.append("empty batch: 0 candidates (CC pool/campaign empty)")
-        if found and clipped < found:
-            warnings.append(f"{found-clipped}/{found} sources failed clip; unseen, auto-retry next run")
+        if "clipped" in manifest and "attempted" in manifest:
+            # backfill manifest: short only if target missed after backfill
+            if manifest.get("found", 0) == 0:
+                warnings.append("empty batch: 0 candidates (CC pool/campaign empty)")
+            elif not manifest.get("discover_only") and manifest["clipped"] < TOP_N:
+                warnings.append(
+                    f"batch short: clipped {manifest['clipped']}/{TOP_N} after "
+                    f"{manifest['attempted']} attempts "
+                    f"({len(manifest.get('failures', []))} failures recorded); "
+                    "failures unseen, auto-retry next run")
+        else:
+            found = len(manifest.get("results", []))
+            clipped = sum(1 for r in manifest["results"] if r.get("clipped") and r["clipped"].get("ok"))
+            if found == 0: warnings.append("empty batch: 0 candidates (CC pool/campaign empty)")
+            if found and clipped < found:
+                warnings.append(f"{found-clipped}/{found} sources failed clip; unseen, auto-retry next run")
     if assessment_age_h is not None and assessment_age_h > 3:
         warnings.append(f"assessment stale {assessment_age_h:.1f}h; sync required this run")
     for post in (queue or []):
@@ -326,3 +430,6 @@ def language_allowed(cand):
     lang=detect_language(cand.get("title",""),cand.get("description",""),cand.get("caption_lang"))
     cand["language_detected"]=lang
     return lang in ("hi","en")
+
+if __name__ == "__main__":
+    main()
